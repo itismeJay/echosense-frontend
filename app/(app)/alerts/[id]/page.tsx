@@ -10,6 +10,7 @@ import LanguageBadge from "@/components/LanguageBadge";
 import TranscriptQuote from "@/components/TranscriptQuote";
 import { Button, Detail, ErrorState, LoadingRows, Note, Page } from "@/components/ui";
 import { OutsideHoursTag, ReviewState, SeverityTag } from "@/components/ui/status";
+import { AcknowledgedBy, TakeActionBanner } from "@/components/dashboard/parts";
 import {
   SHORT_REVIEW_NOTICE,
   WHAT_TO_DO,
@@ -176,6 +177,10 @@ export default function AlertDetailPage() {
         </div>
       )}
 
+      <div className="mt-4 empty:hidden">
+        <TakeActionBanner alert={alert} onHandled={setAlert} showLink={false} />
+      </div>
+
       <header className="mt-4 border-b border-line pb-5">
         <section aria-labelledby="said-title">
           <h1 id="said-title" className="text-title font-semibold text-ink">
@@ -216,6 +221,7 @@ export default function AlertDetailPage() {
           <ReviewState status={alert.status} outcome={alert.review_outcome} />
           {alert.outside_school_hours && <OutsideHoursTag />}
         </div>
+        <AcknowledgedBy alert={alert} className="mt-1" />
 
         <p className="mt-3 text-body-lg text-ink">
           <span className="font-semibold">{classroomLabel(alert)}</span>

@@ -90,6 +90,13 @@ export interface LoginResponse {
   user: User;
 }
 
+export interface AlertAcknowledger {
+  id: number | string;
+  /** The user's email: users have no display name. */
+  name: string;
+  role: string;
+}
+
 export interface Alert {
   id: number;
   event_id?: string | null;
@@ -158,6 +165,14 @@ export interface Alert {
   language_confidence?: number | null;
   matched_terms?: MatchedTerm[] | null;
   unlisted_terms?: UnlistedTerm[] | null;
+  /** Possible but uncertain detection: stored, never pushed. */
+  needs_review?: boolean;
+  /** The edge flagged it for prompt action (threat, self-harm, repeated HIGH). */
+  action_needed?: boolean;
+  action_needed_reason?: string | null;
+  /** Who first moved it out of "active", and when. */
+  acknowledged_by?: AlertAcknowledger | null;
+  acknowledged_at?: string | null;
   hard_hits?: string[] | null;
   soft_hits?: string[] | null;
   duration_gate?: string | null;
@@ -291,6 +306,8 @@ export interface AlertFilters {
   severity?: string;
   duration_gate?: string;
   status?: "active" | "reviewed" | "resolved";
+  needs_review?: boolean;
+  action_needed?: boolean;
   /** ISO timestamps; date_to is exclusive. */
   date_from?: string;
   date_to?: string;

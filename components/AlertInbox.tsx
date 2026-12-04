@@ -19,6 +19,7 @@ import TranscriptQuote from "@/components/TranscriptQuote";
 import { formatWhen } from "@/lib/format";
 import { useReviewAlert } from "@/lib/useReviewAlert";
 import { OutsideHoursTag, ReviewState, SeverityStripe, SeverityTag } from "@/components/ui/status";
+import { AcknowledgedBy } from "@/components/dashboard/parts";
 
 interface AlertInboxProps {
   alerts: Alert[];
@@ -130,6 +131,7 @@ function AlertRow({
             <ReviewState status={alert.status} outcome={alert.review_outcome} />
           ) : null}
         </div>
+        <AcknowledgedBy alert={alert} className="col-span-2 md:col-span-5" />
       </div>
     </li>
   );

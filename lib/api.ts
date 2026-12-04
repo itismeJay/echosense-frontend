@@ -9,6 +9,7 @@ import {
   parseAlertResponse,
 } from "./alert-contract";
 import type { AlertListParseResult } from "./alert-contract";
+import type { NotificationWarning, RoomRiskResponse, TopWordsResponse } from "./dashboard";
 import { API_URL } from "./config";
 import type { ReviewOutcome } from "./review-outcome";
 import { buildApiHeaders } from "./api-headers";
@@ -267,6 +268,8 @@ export async function getAlertsWithMetadata(
   if (params?.severity) qs.set("severity", params.severity);
   if (params?.duration_gate) qs.set("duration_gate", params.duration_gate);
   if (params?.status) qs.set("status", params.status);
+  if (params?.needs_review !== undefined) qs.set("needs_review", String(params.needs_review));
+  if (params?.action_needed !== undefined) qs.set("action_needed", String(params.action_needed));
   if (params?.date_from) qs.set("date_from", params.date_from);
   if (params?.date_to) qs.set("date_to", params.date_to);
   if (params?.skip !== undefined) qs.set("skip", String(params.skip));
@@ -832,4 +835,19 @@ export function scanWifiNetworks(deviceId: string): Promise<WifiCommand> {
 
 export function connectWifiNetwork(deviceId: string, ssid: string): Promise<WifiCommand> {
   return wifiCommand(wifiPath(deviceId, "/connect"), "POST", { ssid });
+}
+
+// ── Dashboard analytics (docs/room_risk.md) ──
+
+export function getRoomRisk(query: string): Promise<RoomRiskResponse> {
+  return apiFetch<RoomRiskResponse>(`/alerts/analytics/room-risk?${query}`);
+}
+
+export function getTopWords(query: string): Promise<TopWordsResponse> {
+  return apiFetch<TopWordsResponse>(`/alerts/analytics/top-words?${query}`);
+}
+
+/** Admins only on the backend. */
+export function getNotificationWarnings(): Promise<NotificationWarning[]> {
+  return apiFetch<NotificationWarning[]>("/classrooms/notification-warnings");
 }

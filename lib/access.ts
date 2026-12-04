@@ -128,7 +128,7 @@ export type NavMode = "school" | "platform";
 
 /** One school's pages: what staff, counselors and admins see, and a super admin inside a school. */
 const SCHOOL_NAV: NavItemConfig[] = [
-  { href: "/overview", icon: "overview", label: "Overview" },
+  { href: "/overview", icon: "overview", label: "Dashboard" },
   { href: "/alerts", icon: "alerts", label: "Alerts" },
   { href: "/reports", icon: "reports", label: "Reports" },
   { href: "/classrooms", icon: "classrooms", label: "Classrooms" },

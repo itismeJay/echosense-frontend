@@ -11,6 +11,8 @@ import { useCurrentUser } from "@/lib/auth";
 import { TEACHER_ROOMS_NOTE } from "@/lib/user-admin";
 import { localDateKey, needsReview } from "@/lib/alert-presentation";
 import { useDeviceStatus } from "@/lib/useDeviceStatus";
+import TeacherDashboard from "@/components/dashboard/TeacherDashboard";
+import { dashboardKindFor } from "@/lib/dashboard";
 
 const INBOX_LIMIT = 8;
 
@@ -30,7 +32,7 @@ function SummaryItem({ href, children }: { href: string; children: React.ReactNo
   );
 }
 
-export default function OverviewPage() {
+function SchoolOverview() {
   const { alerts, loading, error, errorStatus, refresh } = useAlerts();
   const isTeacher = useCurrentUser()?.role === "staff";
   const devices = useDeviceStatus();
@@ -154,4 +156,11 @@ export default function OverviewPage() {
       </section>
     </Page>
   );
+}
+
+/** Dashboard: teachers see their classroom; counselors and admins the whole school. */
+export default function DashboardPage() {
+  const user = useCurrentUser();
+  if (!user) return null;
+  return dashboardKindFor(user.role) === "room" ? <TeacherDashboard /> : <SchoolOverview />;
 }

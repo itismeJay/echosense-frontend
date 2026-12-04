@@ -29,6 +29,8 @@
   --sev-low-bg: #eef4ff;
   --danger: #b42318;
   --danger-bg: #fef3f2;
+  --ok: #1a7f52;
+  --ok-bg: #ecfdf3;
   /* Single-series data marks: neutral, so green stays for actions. */
   --chart: #46574c;
 
@@ -58,6 +60,8 @@
   --sev-low-bg: #0f1c30;
   --danger: #ff8b80;
   --danger-bg: #2a1210;
+  --ok: #5cdba2;
+  --ok-bg: #0c2419;
   --chart: #c9cfca;
 
   --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.6), 0 0 0 1px #262626;
@@ -86,6 +90,8 @@
   --color-sev-low-bg: var(--sev-low-bg);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
   --color-chart: var(--chart);
 
   /* Radius by hierarchy: panel > control > tag. */

@@ -70,7 +70,7 @@ test("the principal (school admin) sees only John Hopkins' 7 school pages", () =
     const items = navItemsFor(role, mode);
     assert.deepEqual(
       items.map((item) => item.label),
-      ["Overview", "Alerts", "Reports", "Classrooms", "People", "Activity", "Settings"]
+      ["Dashboard", "Alerts", "Reports", "Classrooms", "People", "Activity", "Settings"]
     );
     for (const label of ["All schools", "Monitored words", "Detection settings", "Platform activity"]) {
       assert.ok(!items.some((item) => item.label === label), label);

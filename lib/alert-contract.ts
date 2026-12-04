@@ -1,5 +1,6 @@
 import type {
   Alert,
+  AlertAcknowledger,
   AlertLanguage,
   AlertSeverity,
   AlertStatus,
@@ -430,11 +431,25 @@ function parseAlert(value: unknown, index: number, endpoint: string): Alert {
     language_confidence: languageConfidence,
     matched_terms: matchedTerms as MatchedTerm[] | null | undefined,
     unlisted_terms: parseUnlistedTerms(value.unlisted_terms),
+    needs_review: value.needs_review === true,
+    action_needed: value.action_needed === true,
+    action_needed_reason: nonBlankString(value.action_needed_reason) ?? null,
+    acknowledged_by: parseAcknowledger(value.acknowledged_by),
+    acknowledged_at: validOptionalTimestamp(value.acknowledged_at) ?? null,
     hard_hits: value.hard_hits === null ? null : stringArray(value.hard_hits),
     soft_hits: value.soft_hits === null ? null : stringArray(value.soft_hits),
     duration_gate: nullableString(value.duration_gate),
     required_duration: value.required_duration === null ? null : isFiniteNumber(value.required_duration) ? value.required_duration : undefined,
   };
+}
+
+function parseAcknowledger(value: unknown): AlertAcknowledger | null {
+  if (!isRecord(value)) return null;
+  const name = nonBlankString(value.name);
+  const role = nonBlankString(value.role);
+  const id = typeof value.id === "number" || typeof value.id === "string" ? value.id : null;
+  if (!name || !role || id === null) return null;
+  return { id, name, role };
 }
 
 export function parseAlertListResult(
