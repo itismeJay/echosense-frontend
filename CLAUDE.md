@@ -49,7 +49,7 @@ app/
 ```
 
 `lib/access.ts` is the single source of truth for page access and the sidebar (`navItemsFor(role, mode)`):
-staff 2 items, counselor 3, admin 7; a super admin sees 5 platform items, or the admin's 7 after entering a
+staff 3 items, counselor 4, admin 7 (Settings = My notifications for everyone); a super admin sees 5 platform items, or the admin's 7 after entering a
 school. `proxy.ts` and the `(app)` PageGuard both read it. Old URLs redirect from `next.config.ts`
 (`lib/legacy-routes.ts`). New protected pages must go inside `(app)/` and get a rule in `ROUTE_ACCESS`.
 

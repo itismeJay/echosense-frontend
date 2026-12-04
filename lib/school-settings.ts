@@ -52,10 +52,10 @@ export interface SchoolSettingsUpdate {
   sensitivity?: Sensitivity;
 }
 
+// Low is each person's own choice now (My notifications), not a school switch.
 export const PUSH_LEVEL_OPTIONS: ReadonlyArray<{ value: PushLevel; label: string; hint: string }> = [
   { value: "HIGH", label: "Send phone alerts for High", hint: "Likely bullying or a fight. Recommended." },
   { value: "MEDIUM", label: "Send phone alerts for Medium", hint: "Possible bullying that someone should check." },
-  { value: "LOW", label: "Send phone alerts for Low", hint: "Minor signs. Usually reviewed on the dashboard instead." },
 ];
 
 export const SENSITIVITY_OPTIONS: ReadonlyArray<{ value: Sensitivity; label: string; explanation: string }> = [

@@ -42,6 +42,7 @@ import {
   parseEdgeDeviceResponse,
 } from "./multi-room-contract";
 import { parseProvisionedBox, type ClaimCodes } from "./device-setup";
+import { parseMyNotificationSettings, type MyNotificationSettings } from "./notification-settings";
 import type {
   Alert,
   AlertFilters,
@@ -845,6 +846,22 @@ export function getRoomRisk(query: string): Promise<RoomRiskResponse> {
 
 export function getTopWords(query: string): Promise<TopWordsResponse> {
   return apiFetch<TopWordsResponse>(`/alerts/analytics/top-words?${query}`);
+}
+
+export async function getMyNotificationSettings(): Promise<MyNotificationSettings> {
+  return parseMyNotificationSettings(await apiFetch<unknown>("/me/notification-settings"));
+}
+
+export async function updateMyNotificationSettings(
+  update: Partial<MyNotificationSettings>
+): Promise<MyNotificationSettings> {
+  return parseMyNotificationSettings(
+    await apiFetch<unknown>("/me/notification-settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(update),
+    })
+  );
 }
 
 /** Admins only on the backend. */

@@ -48,7 +48,7 @@ test("rejects malformed school settings", () => {
 test("push levels are plain toggles in High, Medium, Low order", () => {
   assert.deepEqual(
     PUSH_LEVEL_OPTIONS.map((option) => option.label),
-    ["Send phone alerts for High", "Send phone alerts for Medium", "Send phone alerts for Low"]
+    ["Send phone alerts for High", "Send phone alerts for Medium"]
   );
   assert.deepEqual(togglePushLevel(["HIGH", "MEDIUM"], "LOW", true), ["HIGH", "MEDIUM", "LOW"]);
   assert.deepEqual(togglePushLevel(["LOW", "HIGH"], "MEDIUM", true), ["HIGH", "MEDIUM", "LOW"]);
@@ -110,7 +110,9 @@ test("super admins outside a school get platform settings; everyone else their s
   assert.equal(isSchoolPage("/settings/hours"), true);
   assert.equal(isSchoolPage("/settings/sensitivity"), true);
   assert.equal(isSchoolPage("/settings/words"), false);
-  for (const path of ["/settings", "/settings/hours", "/settings/sensitivity", "/settings/words"]) {
+  // Settings itself (My notifications) is for everyone; the school tabs are admins only.
+  for (const role of ["admin", "counselor", "staff"]) assert.equal(canAccessPath(role, "/settings"), true, role);
+  for (const path of ["/settings/hours", "/settings/sensitivity", "/settings/words"]) {
     assert.equal(canAccessPath("admin", path), true, path);
     assert.equal(canAccessPath("counselor", path), false, path);
     assert.equal(canAccessPath("staff", path), false, path);
@@ -130,8 +132,9 @@ test("the Settings pages switch between school and platform views", async () => 
     assert.match(layout, new RegExp(`label: "${label}"`));
   }
   assert.match(layout, /Detection settings/);
-  assert.match(settingsPage, /mode === "platform"\) return <DetectionInfo \/>/);
-  assert.match(settingsPage, /mode === "school"\) return <NotificationsSettings \/>/);
+  assert.match(settingsPage, /<MyNotifications \/>/);
+  assert.match(settingsPage, /mode === "platform" \? <DetectionInfo \/>/);
+  assert.match(settingsPage, /<NotificationsSettings \/>/);
   assert.match(wordsPage, /mode === "platform"\) return <GlobalWords \/>/);
   assert.match(wordsPage, /mode === "school"\) return <SchoolWords \/>/);
   assert.match(words, /Add a word for our school/);

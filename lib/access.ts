@@ -28,7 +28,10 @@ export const ROUTE_ACCESS: ReadonlyArray<{ prefix: string; roles: readonly Acces
   { prefix: "/classrooms", roles: ADMINS },
   { prefix: "/people", roles: ADMINS },
   { prefix: "/activity", roles: ADMINS },
-  { prefix: "/settings", roles: ADMINS },
+  { prefix: "/settings", roles: EVERYONE },
+  { prefix: "/settings/hours", roles: ADMINS },
+  { prefix: "/settings/sensitivity", roles: ADMINS },
+  { prefix: "/settings/words", roles: ADMINS },
   { prefix: "/schools", roles: SUPER_ADMIN },
   { prefix: "/boxes", roles: SUPER_ADMIN },
 ];

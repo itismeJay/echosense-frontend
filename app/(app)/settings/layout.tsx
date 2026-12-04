@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { Page, PageHeader, TabLinks } from "@/components/ui";
 import { useSettingsMode } from "@/components/settings/shared";
+import { accessRoleOf } from "@/lib/access";
+import { useCurrentUser } from "@/lib/auth";
 import { useSchoolScope } from "@/lib/school-scope";
 
 const SCHOOL_TABS = [
@@ -16,6 +18,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const pathname = usePathname();
   const mode = useSettingsMode();
   const scope = useSchoolScope();
+  const user = useCurrentUser();
+  const isAdmin = ["admin", "super_admin"].includes(accessRoleOf(user) ?? "");
 
   if (mode === "platform") {
     const words = pathname === "/settings/words";
@@ -29,6 +33,15 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
               : "How classroom devices detect possible bullying. Each school sets its own alerts, hours and sensitivity."
           }
         />
+        {children}
+      </Page>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <Page>
+        <PageHeader title="Settings" description="Choose which alerts notify your phone." />
         {children}
       </Page>
     );
