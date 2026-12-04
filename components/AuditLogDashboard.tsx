@@ -52,7 +52,7 @@ function AuditTimestamp({
     value && !Number.isNaN(Date.parse(value)) ? Date.parse(value) : null;
   const label = formatTimestamp(value, {
     recordId,
-    field: "occurred_at",
+    field: "done_at",
   });
 
   if (timestamp === null) {
@@ -176,11 +176,11 @@ function AuditLogSkeleton() {
 function hasSelectedFilters(filters: AuditLogFilters): boolean {
   return (
     Boolean(filters.search) ||
-    Boolean(filters.actor_email) ||
-    Boolean(filters.actor_role) ||
-    Boolean(filters.action) ||
-    Boolean(filters.resource) ||
-    Boolean(filters.status) ||
+    Boolean(filters.done_by_email) ||
+    Boolean(filters.done_by_role) ||
+    Boolean(filters.action_done) ||
+    Boolean(filters.affected_item_type) ||
+    Boolean(filters.result) ||
     Boolean(filters.date_from) ||
     Boolean(filters.date_to) ||
     filters.sort_order !== "desc"
@@ -378,7 +378,7 @@ export default function AuditLogDashboard() {
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search user, action, resource, target"
+                placeholder="Search email, action, affected item"
                 className="min-h-11 w-full rounded-control border border-line-strong bg-bg py-2 pl-10 pr-11 text-sm text-ink placeholder:text-muted"
               />
               {searchInput && (
@@ -440,14 +440,14 @@ export default function AuditLogDashboard() {
               htmlFor="audit-user"
               className="mb-1.5 block text-sm font-semibold text-ink"
             >
-              User or email
+              Done by (email)
             </label>
             <input
               id="audit-user"
               type="text"
-              value={filters.actor_email}
+              value={filters.done_by_email}
               onChange={(event) =>
-                updateFilters({ actor_email: event.target.value })
+                updateFilters({ done_by_email: event.target.value })
               }
               placeholder="admin@school.edu"
               className="min-h-11 w-full rounded-control border border-line-strong bg-bg px-3 py-2 text-sm text-ink"
@@ -464,9 +464,9 @@ export default function AuditLogDashboard() {
             <input
               id="audit-action"
               type="text"
-              value={filters.action}
+              value={filters.action_done}
               onChange={(event) =>
-                updateFilters({ action: event.target.value })
+                updateFilters({ action_done: event.target.value })
               }
               placeholder="LOGIN"
               className="min-h-11 w-full rounded-control border border-line-strong bg-bg px-3 py-2 text-sm text-ink"
@@ -478,14 +478,14 @@ export default function AuditLogDashboard() {
               htmlFor="audit-resource"
               className="mb-1.5 block text-sm font-semibold text-ink"
             >
-              Resource
+              Affected item
             </label>
             <input
               id="audit-resource"
               type="text"
-              value={filters.resource}
+              value={filters.affected_item_type}
               onChange={(event) =>
-                updateFilters({ resource: event.target.value })
+                updateFilters({ affected_item_type: event.target.value })
               }
               placeholder="Authentication"
               className="min-h-11 w-full rounded-control border border-line-strong bg-bg px-3 py-2 text-sm text-ink"
@@ -523,9 +523,9 @@ export default function AuditLogDashboard() {
             </label>
             <select
               id="audit-role"
-              value={filters.actor_role}
+              value={filters.done_by_role}
               onChange={(event) =>
-                updateFilters({ actor_role: event.target.value })
+                updateFilters({ done_by_role: event.target.value })
               }
               className="min-h-11 w-full rounded-control border border-line-strong bg-bg px-3 py-2 text-sm text-ink"
             >
@@ -541,14 +541,14 @@ export default function AuditLogDashboard() {
               htmlFor="audit-status"
               className="mb-1.5 block text-sm font-semibold text-ink"
             >
-              Status
+              Result
             </label>
             <select
               id="audit-status"
-              value={filters.status}
+              value={filters.result}
               onChange={(event) =>
                 updateFilters({
-                  status: event.target.value as AuditLogStatus | "",
+                  result: event.target.value as AuditLogStatus | "",
                 })
               }
               className="min-h-11 w-full rounded-control border border-line-strong bg-bg px-3 py-2 text-sm text-ink"
@@ -637,10 +637,10 @@ export default function AuditLogDashboard() {
                 <thead className="bg-surface text-ink">
                   <tr>
                     <th scope="col" className="w-44 px-3 py-2.5 font-medium">
-                      Timestamp
+                      Date and time
                     </th>
                     <th scope="col" className="w-52 px-3 py-2.5 font-medium">
-                      User
+                      Done by (email)
                     </th>
                     <th
                       scope="col"
@@ -651,17 +651,11 @@ export default function AuditLogDashboard() {
                     <th scope="col" className="w-32 px-3 py-2.5 font-medium">
                       Action
                     </th>
-                    <th scope="col" className="w-28 px-3 py-2.5 font-medium">
-                      Resource
-                    </th>
-                    <th
-                      scope="col"
-                      className="hidden w-40 px-3 py-2.5 font-medium xl:table-cell"
-                    >
-                      Target
+                    <th scope="col" className="w-40 px-3 py-2.5 font-medium">
+                      Affected item
                     </th>
                     <th scope="col" className="w-28 px-3 py-2.5 font-medium">
-                      Status
+                      Result
                     </th>
                     <th scope="col" className="w-28 px-3 py-2.5 font-medium">
                       Details
@@ -676,29 +670,31 @@ export default function AuditLogDashboard() {
                     >
                       <td className="px-3 py-2.5 text-ink">
                         <AuditTimestamp
-                          value={log.occurred_at}
+                          value={log.done_at}
                           recordId={log.id}
                         />
                       </td>
                       <td className="break-words px-3 py-2.5 font-medium text-ink">
-                        {log.actor_email ?? "Unknown user"}
+                        {log.done_by_email ?? "Unknown user"}
                       </td>
                       <td className="hidden px-3 py-2.5 text-ink xl:table-cell">
-                        {formatAuditRole(log.actor_role)}
+                        {formatAuditRole(log.done_by_role)}
                       </td>
                       <td className="px-3 py-2.5">
                         <span className="inline-flex rounded-full bg-surface px-2.5 py-1 font-semibold text-ink">
-                          {formatAuditAction(log.action)}
+                          {formatAuditAction(log.action_done)}
                         </span>
                       </td>
                       <td className="break-words px-3 py-2.5 text-ink">
-                        {log.resource}
-                      </td>
-                      <td className="hidden break-words px-3 py-2.5 text-ink xl:table-cell">
-                        {log.target ?? "—"}
+                        {log.affected_item_type}
+                        {log.affected_item_name ? (
+                          <span className="block text-muted">
+                            {log.affected_item_name}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-3 py-2.5">
-                        <StatusBadge status={log.status} />
+                        <StatusBadge status={log.result} />
                       </td>
                       <td className="px-3 py-2.5">
                         <button
@@ -706,7 +702,7 @@ export default function AuditLogDashboard() {
                           onClick={() => setSelectedLog(log)}
                           className="inline-flex min-h-11 items-center gap-1 rounded-control px-3 py-2 font-semibold text-link hover:bg-surface"
                           aria-label={`View details for ${formatAuditAction(
-                            log.action
+                            log.action_done
                           )} audit record ${log.id}`}
                         >
                           View
@@ -731,32 +727,32 @@ export default function AuditLogDashboard() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <span className="inline-flex rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink">
-                        {formatAuditAction(log.action)}
+                        {formatAuditAction(log.action_done)}
                       </span>
                       <h3 className="mt-3 break-words font-semibold text-ink">
-                        {log.resource}
+                        {log.affected_item_type}
                       </h3>
                     </div>
-                    <StatusBadge status={log.status} />
+                    <StatusBadge status={log.result} />
                   </div>
                   <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                     <div>
                       <dt className="text-xs font-semibold text-muted">
-                        Timestamp
+                        Date and time
                       </dt>
                       <dd className="mt-1 text-ink">
                         <AuditTimestamp
-                          value={log.occurred_at}
+                          value={log.done_at}
                           recordId={log.id}
                         />
                       </dd>
                     </div>
                     <div>
                       <dt className="text-xs font-semibold text-muted">
-                        User
+                        Done by (email)
                       </dt>
                       <dd className="mt-1 break-words text-ink">
-                        {log.actor_email ?? "Unknown user"}
+                        {log.done_by_email ?? "Unknown user"}
                       </dd>
                     </div>
                   </dl>
@@ -851,44 +847,44 @@ export default function AuditLogDashboard() {
           size="large"
         >
           <dl className="grid gap-3 sm:grid-cols-2">
-            <DetailItem label="Local timestamp">
+            <DetailItem label="Date and time">
               <AuditTimestamp
-                value={selectedLog.occurred_at}
+                value={selectedLog.done_at}
                 recordId={selectedLog.id}
               />
             </DetailItem>
-            <DetailItem label="Original timestamp">
-              {selectedLog.occurred_at ?? "Not available"}
+            <DetailItem label="Date and time (UTC)">
+              {selectedLog.done_at ?? "Not available"}
             </DetailItem>
-            <DetailItem label="User">
-              {selectedLog.actor_email ?? "Unknown user"}
+            <DetailItem label="Done by (email)">
+              {selectedLog.done_by_email ?? "Unknown user"}
             </DetailItem>
-            <DetailItem label="User ID">
-              {selectedLog.actor_user_id ?? "Not available"}
+            <DetailItem label="Done by (user ID)">
+              {selectedLog.done_by_user_id ?? "Not available"}
             </DetailItem>
             <DetailItem label="Role">
-              {formatAuditRole(selectedLog.actor_role)}
+              {formatAuditRole(selectedLog.done_by_role)}
             </DetailItem>
             <DetailItem label="Action">
               <span className="font-semibold">
-                {formatAuditAction(selectedLog.action)}
+                {formatAuditAction(selectedLog.action_done)}
               </span>
               <span className="mt-1 block font-mono text-xs text-muted">
-                {selectedLog.action}
+                {selectedLog.action_done}
               </span>
             </DetailItem>
-            <DetailItem label="Resource">{selectedLog.resource}</DetailItem>
-            <DetailItem label="Resource ID">
-              {selectedLog.resource_id ?? "Not available"}
+            <DetailItem label="Affected item">{selectedLog.affected_item_type}</DetailItem>
+            <DetailItem label="Affected item ID">
+              {selectedLog.affected_item_id ?? "Not available"}
             </DetailItem>
-            <DetailItem label="Target">
-              {selectedLog.target ?? "—"}
+            <DetailItem label="Affected item name">
+              {selectedLog.affected_item_name ?? "—"}
             </DetailItem>
-            <DetailItem label="Status">
-              <StatusBadge status={selectedLog.status} />
+            <DetailItem label="Result">
+              <StatusBadge status={selectedLog.result} />
             </DetailItem>
-            <DetailItem label="Description" fullWidth>
-              {selectedLog.description ?? "No additional details"}
+            <DetailItem label="Details" fullWidth>
+              {selectedLog.details ?? "No additional details"}
             </DetailItem>
             <DetailItem label="IP address">
               {selectedLog.ip_address ?? "Not available"}
@@ -896,19 +892,19 @@ export default function AuditLogDashboard() {
             <DetailItem label="Request ID">
               {selectedLog.request_id ?? "Not available"}
             </DetailItem>
-            <DetailItem label="User agent" fullWidth>
-              {selectedLog.user_agent ?? "Not available"}
+            <DetailItem label="Browser or app" fullWidth>
+              {selectedLog.browser_or_app ?? "Not available"}
             </DetailItem>
-            <DetailItem label="Created at" fullWidth>
-              {selectedLog.created_at
-                ? formatTimestamp(selectedLog.created_at, {
+            <DetailItem label="Saved at" fullWidth>
+              {selectedLog.saved_at
+                ? formatTimestamp(selectedLog.saved_at, {
                     recordId: selectedLog.id,
-                    field: "created_at",
+                    field: "saved_at",
                   })
                 : "Not available"}
             </DetailItem>
-            <DetailItem label="Metadata" fullWidth>
-              <MetadataDetails metadata={selectedLog.metadata} />
+            <DetailItem label="Extra details" fullWidth>
+              <MetadataDetails metadata={selectedLog.extra_details} />
             </DetailItem>
           </dl>
         </AccessibleDialog>

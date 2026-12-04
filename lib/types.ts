@@ -358,32 +358,32 @@ export type AuditLogStatus = "SUCCESS" | "FAILURE";
 
 export interface AuditLog {
   id: string;
-  occurred_at: string | null;
-  actor_user_id: string | null;
-  actor_email: string | null;
-  actor_role: string | null;
-  action: string;
-  resource: string;
-  resource_id: string | null;
-  target: string | null;
-  status: AuditLogStatus | null;
-  description: string | null;
+  done_at: string | null;
+  done_by_user_id: string | null;
+  done_by_email: string | null;
+  done_by_role: string | null;
+  action_done: string;
+  affected_item_type: string;
+  affected_item_id: string | null;
+  affected_item_name: string | null;
+  result: AuditLogStatus | null;
+  details: string | null;
   ip_address: string | null;
-  user_agent: string | null;
+  browser_or_app: string | null;
   request_id: string | null;
-  metadata: Record<string, unknown> | null;
-  created_at: string | null;
+  extra_details: Record<string, unknown> | null;
+  saved_at: string | null;
 }
 
 export interface AuditLogFilters {
   page: number;
   page_size: number;
   search: string;
-  actor_email: string;
-  actor_role: string;
-  action: string;
-  resource: string;
-  status: AuditLogStatus | "";
+  done_by_email: string;
+  done_by_role: string;
+  action_done: string;
+  affected_item_type: string;
+  result: AuditLogStatus | "";
   date_from: string;
   date_to: string;
   sort_order: "asc" | "desc";

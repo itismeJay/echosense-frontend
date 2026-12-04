@@ -43,16 +43,16 @@ function parseAuditLog(entry: unknown, index: number): AuditLog {
 
   if (
     typeof entry.id !== "string" ||
-    typeof entry.action !== "string" ||
-    typeof entry.resource !== "string"
+    typeof entry.action_done !== "string" ||
+    typeof entry.affected_item_type !== "string"
   ) {
     throw new ApiContractError(
       endpoint,
-      `items[${index}] is missing a valid id, action, or resource`
+      `items[${index}] is missing a valid id, action_done, or affected_item_type`
     );
   }
 
-  const rawStatus = entry.status;
+  const rawStatus = entry.result;
   if (
     rawStatus !== undefined &&
     rawStatus !== null &&
@@ -61,11 +61,11 @@ function parseAuditLog(entry: unknown, index: number): AuditLog {
   ) {
     throw new ApiContractError(
       endpoint,
-      `items[${index}].status must be SUCCESS, FAILURE, or null`
+      `items[${index}].result must be SUCCESS, FAILURE, or null`
     );
   }
 
-  const rawMetadata = entry.metadata;
+  const rawMetadata = entry.extra_details;
   if (
     rawMetadata !== undefined &&
     rawMetadata !== null &&
@@ -73,27 +73,27 @@ function parseAuditLog(entry: unknown, index: number): AuditLog {
   ) {
     throw new ApiContractError(
       endpoint,
-      `items[${index}].metadata must be an object or null`
+      `items[${index}].extra_details must be an object or null`
     );
   }
 
   return {
     id: entry.id,
-    occurred_at: readNullableString(entry, "occurred_at", index),
-    actor_user_id: readNullableString(entry, "actor_user_id", index),
-    actor_email: readNullableString(entry, "actor_email", index),
-    actor_role: readNullableString(entry, "actor_role", index),
-    action: entry.action,
-    resource: entry.resource,
-    resource_id: readNullableString(entry, "resource_id", index),
-    target: readNullableString(entry, "target", index),
-    status: (rawStatus ?? null) as AuditLogStatus | null,
-    description: readNullableString(entry, "description", index),
+    done_at: readNullableString(entry, "done_at", index),
+    done_by_user_id: readNullableString(entry, "done_by_user_id", index),
+    done_by_email: readNullableString(entry, "done_by_email", index),
+    done_by_role: readNullableString(entry, "done_by_role", index),
+    action_done: entry.action_done,
+    affected_item_type: entry.affected_item_type,
+    affected_item_id: readNullableString(entry, "affected_item_id", index),
+    affected_item_name: readNullableString(entry, "affected_item_name", index),
+    result: (rawStatus ?? null) as AuditLogStatus | null,
+    details: readNullableString(entry, "details", index),
     ip_address: readNullableString(entry, "ip_address", index),
-    user_agent: readNullableString(entry, "user_agent", index),
+    browser_or_app: readNullableString(entry, "browser_or_app", index),
     request_id: readNullableString(entry, "request_id", index),
-    metadata: (rawMetadata ?? null) as Record<string, unknown> | null,
-    created_at: readNullableString(entry, "created_at", index),
+    extra_details: (rawMetadata ?? null) as Record<string, unknown> | null,
+    saved_at: readNullableString(entry, "saved_at", index),
   };
 }
 
@@ -142,11 +142,11 @@ export const DEFAULT_AUDIT_FILTERS: AuditLogFilters = {
   page: 1,
   page_size: 25,
   search: "",
-  actor_email: "",
-  actor_role: "",
-  action: "",
-  resource: "",
-  status: "",
+  done_by_email: "",
+  done_by_role: "",
+  action_done: "",
+  affected_item_type: "",
+  result: "",
   date_from: "",
   date_to: "",
   sort_order: "desc",
@@ -230,14 +230,14 @@ export function auditFiltersFromSearchParams(
     page: Number.isInteger(page) && page > 0 ? page : 1,
     page_size: [10, 25, 50].includes(pageSize) ? pageSize : 25,
     search: params.get("search") ?? "",
-    actor_email: params.get("actor_email") ?? "",
-    actor_role: params.get("actor_role") ?? "",
-    action: params.get("action") ?? "",
-    resource: params.get("resource") ?? "",
-    status:
-      params.get("status") === "SUCCESS" ||
-      params.get("status") === "FAILURE"
-        ? (params.get("status") as "SUCCESS" | "FAILURE")
+    done_by_email: params.get("done_by_email") ?? "",
+    done_by_role: params.get("done_by_role") ?? "",
+    action_done: params.get("action_done") ?? "",
+    affected_item_type: params.get("affected_item_type") ?? "",
+    result:
+      params.get("result") === "SUCCESS" ||
+      params.get("result") === "FAILURE"
+        ? (params.get("result") as "SUCCESS" | "FAILURE")
         : "",
     date_from: params.get("date_from") ?? "",
     date_to: params.get("date_to") ?? "",
@@ -254,11 +254,11 @@ export function auditFiltersToSearchParams(
     params.set("page_size", String(filters.page_size));
   }
   if (filters.search.trim()) params.set("search", filters.search.trim());
-  if (filters.actor_email) params.set("actor_email", filters.actor_email);
-  if (filters.actor_role) params.set("actor_role", filters.actor_role);
-  if (filters.action) params.set("action", filters.action);
-  if (filters.resource) params.set("resource", filters.resource);
-  if (filters.status) params.set("status", filters.status);
+  if (filters.done_by_email) params.set("done_by_email", filters.done_by_email);
+  if (filters.done_by_role) params.set("done_by_role", filters.done_by_role);
+  if (filters.action_done) params.set("action_done", filters.action_done);
+  if (filters.affected_item_type) params.set("affected_item_type", filters.affected_item_type);
+  if (filters.result) params.set("result", filters.result);
   if (filters.date_from) params.set("date_from", filters.date_from);
   if (filters.date_to) params.set("date_to", filters.date_to);
   if (filters.sort_order !== "desc") {
@@ -277,13 +277,13 @@ export function auditFiltersToApiSearchParams(
     params.set("page_size", String(filters.page_size));
   }
   if (filters.search.trim()) params.set("search", filters.search.trim());
-  if (filters.actor_email.trim()) {
-    params.set("actor_email", filters.actor_email.trim());
+  if (filters.done_by_email.trim()) {
+    params.set("done_by_email", filters.done_by_email.trim());
   }
-  if (filters.actor_role) params.set("actor_role", filters.actor_role);
-  if (filters.action.trim()) params.set("action", filters.action.trim());
-  if (filters.resource.trim()) params.set("resource", filters.resource.trim());
-  if (filters.status) params.set("status", filters.status);
+  if (filters.done_by_role) params.set("done_by_role", filters.done_by_role);
+  if (filters.action_done.trim()) params.set("action_done", filters.action_done.trim());
+  if (filters.affected_item_type.trim()) params.set("affected_item_type", filters.affected_item_type.trim());
+  if (filters.result) params.set("result", filters.result);
   if (filters.date_from) params.set("date_from", filters.date_from);
   if (filters.date_to) params.set("date_to", filters.date_to);
   params.set("sort_order", filters.sort_order);
