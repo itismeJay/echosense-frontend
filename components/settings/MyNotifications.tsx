@@ -8,6 +8,7 @@ import { getMyNotificationSettings, updateMyNotificationSettings } from "@/lib/a
 import {
   HIGH_OFF_CONFIRM,
   MY_NOTIFICATION_OPTIONS,
+  MY_NOTIFICATIONS_NOTE,
   needsConfirm,
   type MyNotificationSettings,
   type NotifyKey,
@@ -67,7 +68,7 @@ export default function MyNotifications() {
     <>
       <Panel
         title="My notifications"
-        description="Which alerts send a notification to your phone. Every alert still appears on the dashboard."
+        description="Which alerts send a notification to your phone."
         actions={
           <span role="status" className="text-small text-muted">
             {saved ? "Saved" : ""}
@@ -86,6 +87,7 @@ export default function MyNotifications() {
             onChange={(on) => toggle(option.key, on)}
           />
         ))}
+        <p className="pt-3 text-small text-muted">{MY_NOTIFICATIONS_NOTE}</p>
       </Panel>
       {confirmHighOff && (
         <ConfirmDialog

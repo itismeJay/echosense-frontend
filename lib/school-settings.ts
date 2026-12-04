@@ -3,7 +3,6 @@
 
 import type { MonitoredTermLanguage } from "./types";
 
-export type PushLevel = "HIGH" | "MEDIUM" | "LOW";
 export type Sensitivity = "normal" | "strict";
 
 export interface SchoolHours {
@@ -18,7 +17,6 @@ export interface SchoolHours {
 
 export interface SchoolSettings {
   school_id: string;
-  push_levels: PushLevel[];
   school_hours: SchoolHours;
   sensitivity: Sensitivity;
   updated_at: string | null;
@@ -47,16 +45,9 @@ export interface SchoolTerms {
 }
 
 export interface SchoolSettingsUpdate {
-  push_levels?: PushLevel[];
   school_hours?: SchoolHours;
   sensitivity?: Sensitivity;
 }
-
-// Low is each person's own choice now (My notifications), not a school switch.
-export const PUSH_LEVEL_OPTIONS: ReadonlyArray<{ value: PushLevel; label: string; hint: string }> = [
-  { value: "HIGH", label: "Send phone alerts for High", hint: "Likely bullying or a fight. Recommended." },
-  { value: "MEDIUM", label: "Send phone alerts for Medium", hint: "Possible bullying that someone should check." },
-];
 
 export const SENSITIVITY_OPTIONS: ReadonlyArray<{ value: Sensitivity; label: string; explanation: string }> = [
   {
@@ -81,7 +72,6 @@ export const WEEKDAY_OPTIONS: ReadonlyArray<{ value: number; short: string; labe
   { value: 7, short: "Sun", label: "Sunday" },
 ];
 
-const PUSH_LEVELS: readonly PushLevel[] = ["HIGH", "MEDIUM", "LOW"];
 const LANGUAGES: readonly MonitoredTermLanguage[] = ["fil", "ceb", "en"];
 
 export class SchoolSettingsContractError extends Error {
@@ -122,9 +112,6 @@ export function parseSchoolSettings(value: unknown): SchoolSettings {
   if (!isRecord(value)) throw new SchoolSettingsContractError("expected an object");
   const hours = value.school_hours;
   if (!isRecord(hours)) throw new SchoolSettingsContractError("school_hours must be an object");
-  if (!Array.isArray(value.push_levels) || value.push_levels.some((level) => !PUSH_LEVELS.includes(level))) {
-    throw new SchoolSettingsContractError("push_levels must list HIGH, MEDIUM or LOW");
-  }
   if (value.sensitivity !== "normal" && value.sensitivity !== "strict") {
     throw new SchoolSettingsContractError("sensitivity must be normal or strict");
   }
@@ -139,7 +126,6 @@ export function parseSchoolSettings(value: unknown): SchoolSettings {
   }
   return {
     school_id: requireString(value.school_id, "school_id"),
-    push_levels: PUSH_LEVELS.filter((level) => (value.push_levels as unknown[]).includes(level)),
     school_hours: {
       enabled: hours.enabled,
       weekdays: [...(hours.weekdays as number[])].sort((a, b) => a - b),
@@ -190,14 +176,6 @@ export function parseSchoolTerms(value: unknown): SchoolTerms {
     global_terms: value.global_terms.map((term, index) => parseGlobalTermForSchool(term, `global_terms[${index}]`)),
     school_terms: value.school_terms.map((term, index) => parseSchoolTerm(term, `school_terms[${index}]`)),
   };
-}
-
-/** The new push levels after toggling one, always in High, Medium, Low order. */
-export function togglePushLevel(levels: readonly PushLevel[], level: PushLevel, on: boolean): PushLevel[] {
-  const next = new Set(levels);
-  if (on) next.add(level);
-  else next.delete(level);
-  return PUSH_LEVELS.filter((item) => next.has(item));
 }
 
 /** Checks the School hours form; returns a message to show, or null when it can be saved. */

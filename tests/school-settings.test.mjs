@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  PUSH_LEVEL_OPTIONS,
   SENSITIVITY_OPTIONS,
   SchoolSettingsContractError,
   buildSchoolTermPayload,
@@ -12,7 +11,6 @@ import {
   schoolHoursProblem,
   schoolSettingsErrorMessage,
   settingsModeFor,
-  togglePushLevel,
 } from "../lib/school-settings.ts";
 import { canAccessPath, isSchoolPage } from "../lib/access.ts";
 
@@ -20,7 +18,6 @@ const readSource = (relativePath) => readFile(new URL(`../${relativePath}`, impo
 
 const SETTINGS = {
   school_id: "cc5c511c-0a33-4ecb-bcaa-b00302b59879",
-  push_levels: ["HIGH", "MEDIUM"],
   school_hours: { enabled: false, weekdays: [1, 2, 3, 4, 5], start: "07:00:00", end: "17:00:00", timezone: "Asia/Manila" },
   sensitivity: "normal",
   updated_at: "2026-10-27T01:00:00Z",
@@ -35,7 +32,6 @@ test("parses the backend defaults", () => {
 
 test("rejects malformed school settings", () => {
   for (const bad of [
-    { ...SETTINGS, push_levels: ["URGENT"] },
     { ...SETTINGS, sensitivity: "relaxed" },
     { ...SETTINGS, school_hours: { ...SETTINGS.school_hours, weekdays: [0] } },
     { ...SETTINGS, school_hours: { ...SETTINGS.school_hours, start: "7am" } },
@@ -43,16 +39,6 @@ test("rejects malformed school settings", () => {
   ]) {
     assert.throws(() => parseSchoolSettings(bad), SchoolSettingsContractError);
   }
-});
-
-test("push levels are plain toggles in High, Medium, Low order", () => {
-  assert.deepEqual(
-    PUSH_LEVEL_OPTIONS.map((option) => option.label),
-    ["Send phone alerts for High", "Send phone alerts for Medium"]
-  );
-  assert.deepEqual(togglePushLevel(["HIGH", "MEDIUM"], "LOW", true), ["HIGH", "MEDIUM", "LOW"]);
-  assert.deepEqual(togglePushLevel(["LOW", "HIGH"], "MEDIUM", true), ["HIGH", "MEDIUM", "LOW"]);
-  assert.deepEqual(togglePushLevel(["HIGH", "MEDIUM"], "HIGH", false), ["MEDIUM"]);
 });
 
 test("sensitivity offers Normal and Strict with a one-line explanation each", () => {

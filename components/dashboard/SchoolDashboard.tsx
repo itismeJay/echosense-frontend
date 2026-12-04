@@ -10,7 +10,7 @@ import { getNotificationWarnings, getRoomRisk, getTopWords } from "@/lib/api";
 import { accessRoleOf } from "@/lib/access";
 import { useAlerts } from "@/lib/AlertsProvider";
 import { useCurrentUser } from "@/lib/auth";
-import { rangeFor, rangeQuery, rankRooms, sumLevelTotals, type DateRange, type RoomRisk } from "@/lib/dashboard";
+import { rangeFor, rangeQuery, rankRooms, sumLevelTotals, warningText, type DateRange, type RoomRisk } from "@/lib/dashboard";
 import { useSchoolScope } from "@/lib/school-scope";
 import { NO_ALERTS_IN_PERIOD, NeedsActionList, SectionError, useNeedsAction } from "./RoomDashboard";
 import { DashboardHeader } from "./TeacherDashboard";
@@ -95,7 +95,7 @@ export default function SchoolDashboard() {
             </h2>
             <ul className="mt-1 list-disc space-y-0.5 pl-7 text-body text-ink">
               {(warnings.data ?? []).map((warning) => (
-                <li key={`${warning.type}:${warning.classroom_id ?? ""}:${warning.message}`}>{warning.message}</li>
+                <li key={`${warning.type}:${warning.classroom_id ?? ""}:${warning.message}`}>{warningText(warning)}</li>
               ))}
             </ul>
           </section>

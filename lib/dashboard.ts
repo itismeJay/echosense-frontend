@@ -54,6 +54,15 @@ export interface NotificationWarning {
   type?: string;
   message: string;
   classroom_id?: string | null;
+  classroom_name?: string | null;
+}
+
+/** One line for the warnings box, e.g. "Classroom 2: nobody will be notified of threats". */
+export function warningText(warning: NotificationWarning): string {
+  if (warning.type === "classroom_without_high_notifications" && warning.classroom_name) {
+    return `${warning.classroom_name}: nobody will be notified of threats`;
+  }
+  return warning.message;
 }
 
 // ── Risk badge ──
