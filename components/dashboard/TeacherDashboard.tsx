@@ -8,7 +8,7 @@ import { EmptyState, LoadingRows, Page, selectClass } from "@/components/ui";
 import { getRoomRisk } from "@/lib/api";
 import { rangeFor, rangeQuery, type DateRange } from "@/lib/dashboard";
 import RoomDashboard, { SectionError } from "./RoomDashboard";
-import { DateRangePicker } from "./parts";
+import { DateRangePicker, DevicesOnline } from "./parts";
 import { useLoad } from "./useLoad";
 
 export function DashboardHeader({ title, range, onRange, children }: {
@@ -46,6 +46,7 @@ export default function TeacherDashboard() {
         range={range}
         onRange={setRange}
       >
+        {current && <DevicesOnline classroomId={current.classroom_id} />}
         {list.length > 1 && (
           <div className="mt-2 max-w-xs">
             <label htmlFor="room-switch" className="sr-only">

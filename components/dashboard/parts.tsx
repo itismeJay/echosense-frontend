@@ -9,6 +9,7 @@ import { AlertOctagon, AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CheckCircl
 import type { LucideIcon } from "lucide-react";
 import type { Alert } from "@/lib/types";
 import { useReviewAlert } from "@/lib/useReviewAlert";
+import { useDeviceStatus } from "@/lib/useDeviceStatus";
 import { Button, Skeleton } from "@/components/ui";
 import {
   RANGE_LABELS,
@@ -240,5 +241,22 @@ export function DateRangePicker({ value, onChange }: { value: DateRange; onChang
         </div>
       )}
     </div>
+  );
+}
+
+// ── Devices online (each device's own check-in, lib/useDeviceStatus) ──
+
+export function DevicesOnline({ classroomId }: { classroomId?: string }) {
+  const { devices } = useDeviceStatus();
+  const list = (devices ?? []).filter((d) => d.is_active && (!classroomId || d.classroom_id === classroomId));
+  if (list.length === 0) return null;
+  const online = list.filter((d) => d.online).length;
+  return (
+    <p className="mt-1.5 inline-flex items-center gap-2 text-body text-muted">
+      <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${online === list.length ? "bg-ok" : "border-2 border-muted"}`} />
+      <span className="num">
+        {online} of {list.length} classroom {list.length === 1 ? "device" : "devices"} online
+      </span>
+    </p>
   );
 }

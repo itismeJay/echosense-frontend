@@ -59,7 +59,7 @@ test("a device is online only if it checked in during the last two minutes", () 
 test("device status comes from each device, never the global heartbeat", async () => {
   const sources = await Promise.all(
     [
-      "app/(app)/overview/page.tsx",
+      "components/dashboard/parts.tsx",
       "app/(app)/classrooms/page.tsx",
       "app/(app)/classrooms/[id]/page.tsx",
       "app/(app)/schools/page.tsx",

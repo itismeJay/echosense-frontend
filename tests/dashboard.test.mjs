@@ -179,3 +179,19 @@ test("dashboard pages render loading, empty and error states", async () => {
   const page = await readSource("app/(app)/overview/page.tsx");
   assert.match(page, /dashboardKindFor\(user\.role\) === "room" \? <TeacherDashboard \/>/);
 });
+
+test("school dashboard: whole-school header, ranked room cards linking to the room view, admin-only warnings", async () => {
+  const school = await readSource("components/dashboard/SchoolDashboard.tsx");
+  assert.match(school, /`\$\{schoolName\}: whole school`/);
+  assert.match(school, /rankRooms\(/);
+  assert.match(school, /href=\{`\/overview\/room\/\$\{room\.classroom_id\}`\}/);
+  assert.match(school, /useLoad\(isAdmin \? "warnings" : null/);
+  assert.match(school, /Needs action across the school/);
+  assert.match(school, /<EmptyState title=\{NO_ALERTS_IN_PERIOD\}/);
+  assert.match(school, /<SectionError/);
+  const page = await readSource("app/(app)/overview/page.tsx");
+  assert.match(page, /: <SchoolDashboard \/>/);
+  const roomView = await readSource("app/(app)/overview/room/[id]/page.tsx");
+  assert.match(roomView, /\(viewing as \$\{viewer\}\)/);
+  assert.equal(roleLabel("counselor").toLowerCase(), "counselor");
+});
