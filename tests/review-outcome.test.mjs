@@ -40,6 +40,4 @@ test("review sends outcome and trimmed note, and the UI asks before marking", as
   assert.match(page, /<ReviewOutcomeDialog/);
   const inbox = await readSource("components/AlertInbox.tsx");
   assert.match(inbox, /outcome=\{alert\.review_outcome\}/);
-  const reports = await readSource("app/(app)/reports/page.tsx");
-  assert.match(reports, /False alerts/);
 });

@@ -15,8 +15,17 @@ export interface SchoolHours {
   timezone: string;
 }
 
+/** Room risk points per 7 days (docs/room_risk.md). */
+export interface RiskThresholds {
+  watch: number;
+  action_needed: number;
+}
+
+export const DEFAULT_RISK_THRESHOLDS: RiskThresholds = { watch: 10, action_needed: 25 };
+
 export interface SchoolSettings {
   school_id: string;
+  risk_thresholds: RiskThresholds;
   school_hours: SchoolHours;
   sensitivity: Sensitivity;
   updated_at: string | null;
@@ -45,6 +54,7 @@ export interface SchoolTerms {
 }
 
 export interface SchoolSettingsUpdate {
+  risk_thresholds?: RiskThresholds;
   school_hours?: SchoolHours;
   sensitivity?: Sensitivity;
 }
@@ -108,6 +118,24 @@ function readWeight(value: unknown, field: string): number {
   throw new SchoolSettingsContractError(`${field} must be a number from 0 to 1`);
 }
 
+function parseRiskThresholds(value: unknown): RiskThresholds {
+  if (value === undefined || value === null) return DEFAULT_RISK_THRESHOLDS;
+  if (!isRecord(value) || typeof value.watch !== "number" || typeof value.action_needed !== "number") {
+    throw new SchoolSettingsContractError("risk_thresholds must have watch and action_needed numbers");
+  }
+  return { watch: value.watch, action_needed: value.action_needed };
+}
+
+/** A message to show, or null when the thresholds can be saved. */
+export function riskThresholdsProblem(watch: string, actionNeeded: string): string | null {
+  const w = Number(watch);
+  const a = Number(actionNeeded);
+  if (watch.trim() === "" || !Number.isInteger(w) || w < 1) return "Watch must be a whole number of at least 1.";
+  if (actionNeeded.trim() === "" || !Number.isInteger(a) || a < 1) return "Action needed must be a whole number of at least 1.";
+  if (a <= w) return "Action needed must be higher than Watch.";
+  return null;
+}
+
 export function parseSchoolSettings(value: unknown): SchoolSettings {
   if (!isRecord(value)) throw new SchoolSettingsContractError("expected an object");
   const hours = value.school_hours;
@@ -126,6 +154,7 @@ export function parseSchoolSettings(value: unknown): SchoolSettings {
   }
   return {
     school_id: requireString(value.school_id, "school_id"),
+    risk_thresholds: parseRiskThresholds(value.risk_thresholds),
     school_hours: {
       enabled: hours.enabled,
       weekdays: [...(hours.weekdays as number[])].sort((a, b) => a - b),

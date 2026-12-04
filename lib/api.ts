@@ -43,6 +43,7 @@ import {
 } from "./multi-room-contract";
 import { parseProvisionedBox, type ClaimCodes } from "./device-setup";
 import { parseMyNotificationSettings, type MyNotificationSettings } from "./notification-settings";
+import { reportExportPath, type ReportFormat, type ReportSummary } from "./reports";
 import type {
   Alert,
   AlertFilters,
@@ -867,4 +868,19 @@ export async function updateMyNotificationSettings(
 /** Admins only on the backend. */
 export function getNotificationWarnings(): Promise<NotificationWarning[]> {
   return apiFetch<NotificationWarning[]>("/classrooms/notification-warnings");
+}
+
+// ── Reports (C5, docs/reports.md) ──
+
+export function getReportSummary(query: string): Promise<ReportSummary> {
+  return apiFetch<ReportSummary>(`/reports/summary?${query}`);
+}
+
+/** The PDF or Excel file, with the bearer token; `disposition` carries the server filename when readable. */
+export async function downloadReportFile(
+  query: string,
+  format: ReportFormat
+): Promise<{ blob: Blob; disposition: string | null }> {
+  const res = await apiRequest(reportExportPath(query, format));
+  return { blob: await res.blob(), disposition: res.headers.get("Content-Disposition") };
 }

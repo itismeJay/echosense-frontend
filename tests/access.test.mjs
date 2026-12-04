@@ -19,8 +19,8 @@ import { LEGACY_REDIRECTS } from "../lib/legacy-routes.ts";
 const readSource = (relativePath) =>
   readFile(new URL(`../${relativePath}`, import.meta.url), "utf8");
 
-const STAFF_PAGES = ["/overview", "/alerts", "/alerts/all", "/profile", "/settings"];
-const COUNSELOR_PAGES = [...STAFF_PAGES, "/reports"];
+const STAFF_PAGES = ["/overview", "/alerts", "/alerts/all", "/reports", "/profile", "/settings"];
+const COUNSELOR_PAGES = STAFF_PAGES;
 const ADMIN_PAGES = [
   ...COUNSELOR_PAGES,
   "/classrooms",
@@ -34,9 +34,9 @@ const ADMIN_PAGES = [
 const SUPER_ADMIN_PAGES = [...ADMIN_PAGES, "/schools", "/boxes"];
 const ALL_PAGES = SUPER_ADMIN_PAGES;
 
-// The sidebar: staff 3 items, counselor 4, admin 7.
+// The sidebar: staff 4 items, counselor 4, admin 7.
 const NAV = {
-  staff: ["/overview", "/alerts", "/settings"],
+  staff: ["/overview", "/alerts", "/reports", "/settings"],
   counselor: ["/overview", "/alerts", "/reports", "/settings"],
   admin: ["/overview", "/alerts", "/reports", "/classrooms", "/people", "/activity", "/settings"],
 };
@@ -165,7 +165,7 @@ test("proxy shows the No access page instead of a silent redirect", () => {
   );
   assert.deepEqual(
     decideProxy({ pathname: "/reports", jwtRole: "staff", hadToken: true, mustChangePassword: false }),
-    { kind: "redirect", to: "/no-access?from=%2Freports", clearToken: false }
+    { kind: "next", clearToken: false }
   );
   assert.deepEqual(
     decideProxy({ pathname: "/reports", jwtRole: "counselor", hadToken: true, mustChangePassword: false }),

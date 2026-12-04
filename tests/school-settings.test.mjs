@@ -8,6 +8,7 @@ import {
   describeSchoolHours,
   parseSchoolSettings,
   parseSchoolTerms,
+  riskThresholdsProblem,
   schoolHoursProblem,
   schoolSettingsErrorMessage,
   settingsModeFor,
@@ -18,6 +19,7 @@ const readSource = (relativePath) => readFile(new URL(`../${relativePath}`, impo
 
 const SETTINGS = {
   school_id: "cc5c511c-0a33-4ecb-bcaa-b00302b59879",
+  risk_thresholds: { watch: 10, action_needed: 25 },
   school_hours: { enabled: false, weekdays: [1, 2, 3, 4, 5], start: "07:00:00", end: "17:00:00", timezone: "Asia/Manila" },
   sensitivity: "normal",
   updated_at: "2026-10-27T01:00:00Z",
@@ -119,11 +121,22 @@ test("the Settings pages switch between school and platform views", async () => 
   }
   assert.match(layout, /Detection settings/);
   assert.match(settingsPage, /<MyNotifications \/>/);
-  assert.match(settingsPage, /mode === "platform" \? <DetectionInfo \/>/);
+  assert.match(settingsPage, /mode === "platform" \? \(\s*<DetectionInfo \/>/);
+  assert.match(settingsPage, /\["admin", "super_admin", "counselor"\]\.includes\(role\) && <RiskThresholdsSettings \/>/);
   assert.match(settingsPage, /<NotificationsSettings \/>/);
   assert.match(wordsPage, /mode === "platform"\) return <GlobalWords \/>/);
   assert.match(wordsPage, /mode === "school"\) return <SchoolWords \/>/);
   assert.match(words, /Add a word for our school/);
   assert.match(words, /"Turn off for our school"/);
   assert.match(words, /Turned off for our school/);
+});
+
+test("room risk thresholds: Action needed must be higher than Watch", () => {
+  assert.equal(riskThresholdsProblem("10", "25"), null);
+  assert.equal(riskThresholdsProblem("10", "10"), "Action needed must be higher than Watch.");
+  assert.equal(riskThresholdsProblem("20", "15"), "Action needed must be higher than Watch.");
+  assert.equal(riskThresholdsProblem("", "25"), "Watch must be a whole number of at least 1.");
+  assert.equal(riskThresholdsProblem("0", "25"), "Watch must be a whole number of at least 1.");
+  assert.equal(riskThresholdsProblem("10", "2.5"), "Action needed must be a whole number of at least 1.");
+  assert.throws(() => parseSchoolSettings({ ...SETTINGS, risk_thresholds: { watch: "10" } }), SchoolSettingsContractError);
 });

@@ -35,7 +35,7 @@ app/
     layout.tsx          — AppShell: AlertsProvider + Sidebar + TopBar + PageGuard
     overview/           — today's summary, the alert inbox, classroom devices
     alerts/             — Needs review tab; alerts/all = All alerts; alerts/[id] = detail + review actions
-    reports/            — charts + saved reports (guidance and admins)
+    reports/            — C5 report: period + scope, preview, PDF/Excel download, print (every role)
     classrooms/         — classroom cards; classrooms/[id] = devices, area map, recent alerts
     people/             — user accounts; per-person menu: Rooms (teachers), Reset password, Remove
     activity/           — Account actions; activity/system = System logs
@@ -49,7 +49,7 @@ app/
 ```
 
 `lib/access.ts` is the single source of truth for page access and the sidebar (`navItemsFor(role, mode)`):
-staff 3 items, counselor 4, admin 7 (Settings = My notifications for everyone); a super admin sees 5 platform items, or the admin's 7 after entering a
+staff 4 items, counselor 4, admin 7 (Settings = My notifications for everyone); a super admin sees 5 platform items, or the admin's 7 after entering a
 school. `proxy.ts` and the `(app)` PageGuard both read it. Old URLs redirect from `next.config.ts`
 (`lib/legacy-routes.ts`). New protected pages must go inside `(app)/` and get a rule in `ROUTE_ACCESS`.
 

@@ -41,7 +41,14 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   if (!isAdmin) {
     return (
       <Page>
-        <PageHeader title="Settings" description="Choose which alerts notify your phone." />
+        <PageHeader
+          title="Settings"
+          description={
+            accessRoleOf(user) === "counselor"
+              ? "Choose which alerts notify your phone and when a room needs attention."
+              : "Choose which alerts notify your phone."
+          }
+        />
         {children}
       </Page>
     );

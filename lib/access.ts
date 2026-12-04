@@ -10,7 +10,6 @@ export interface AccessSubject {
 }
 
 const EVERYONE: readonly AccessRole[] = ["super_admin", "admin", "counselor", "staff"];
-const GUIDANCE: readonly AccessRole[] = ["super_admin", "admin", "counselor"];
 const ADMINS: readonly AccessRole[] = ["super_admin", "admin"];
 const SUPER_ADMIN: readonly AccessRole[] = ["super_admin"];
 
@@ -24,7 +23,7 @@ export const ROUTE_ACCESS: ReadonlyArray<{ prefix: string; roles: readonly Acces
   { prefix: "/profile", roles: EVERYONE },
   { prefix: "/change-password", roles: EVERYONE },
   { prefix: NO_ACCESS_PATH, roles: EVERYONE },
-  { prefix: "/reports", roles: GUIDANCE },
+  { prefix: "/reports", roles: EVERYONE },
   { prefix: "/classrooms", roles: ADMINS },
   { prefix: "/people", roles: ADMINS },
   { prefix: "/activity", roles: ADMINS },

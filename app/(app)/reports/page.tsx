@@ -1,209 +1,355 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+// C5: generate a report for a day, week, month or custom range, preview it, then download
+// (PDF, Excel) or print. Counts and words only, no names (backend docs/reports.md).
+
+import { useState } from "react";
 import toast from "react-hot-toast";
-import { FileText } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DoorOpen, FileSpreadsheet, FileText, Inbox, Printer } from "lucide-react";
+import { LevelTotals, RiskBadge, TopWords } from "@/components/dashboard/parts";
+import { SectionError } from "@/components/dashboard/RoomDashboard";
+import { useLoad } from "@/components/dashboard/useLoad";
+import { Button, EmptyState, LoadingRows, Note, Page, PageHeader, Panel, inputClass, labelClass, selectClass } from "@/components/ui";
+import { accessRoleOf } from "@/lib/access";
+import { ApiError, downloadReportFile, getReportSummary, getRoomRisk } from "@/lib/api";
+import { useCurrentUser } from "@/lib/auth";
+import { rangeFor, rangeQuery, rankRooms } from "@/lib/dashboard";
 import {
-  AlertsPerDayBar,
-  CommonTimes,
-  CommonWords,
-  ConcernTypes,
-  LanguageBreakdown,
-  SeverityBreakdown,
-} from "@/components/Charts";
-import { Button, EmptyState, ErrorState, LoadingRows, Page, PageHeader, Panel, inputClass, labelClass } from "@/components/ui";
-import { useAlerts } from "@/lib/AlertsProvider";
-import { generateReport, getCategoryStats, getReports } from "@/lib/api";
-import { formatDate, formatTimestamp } from "@/lib/format";
-import type { CategoryStats, Report } from "@/lib/types";
-import { falseAlertRate } from "@/lib/review-outcome";
-
-function isoDay(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function startOfWeek(now: Date): number {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  return start.getTime();
-}
+  PERIOD_OPTIONS,
+  categoryLabel,
+  defaultPeriodInput,
+  formatGenerated,
+  periodProblem,
+  reportFilename,
+  reportQuery,
+  scopeOptionsFor,
+  trendHeading,
+  type PeriodInput,
+  type ReportFormat,
+  type ReportSummary,
+} from "@/lib/reports";
 
 export default function ReportsPage() {
-  const { alerts, loading, error, refresh } = useAlerts();
-  const [now] = useState(() => new Date());
-  const [dateFrom, setDateFrom] = useState(() => {
-    const start = new Date(now);
-    start.setDate(start.getDate() - 30);
-    return isoDay(start);
-  });
-  const [dateTo, setDateTo] = useState(() => isoDay(now));
+  const user = useCurrentUser();
+  const role = accessRoleOf(user);
+  const isTeacher = role === "staff";
+  const [input, setInput] = useState<PeriodInput>(() => defaultPeriodInput());
+  const [picked, setPicked] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [reports, setReports] = useState<Report[] | null>(null);
-  const [reportsError, setReportsError] = useState(false);
-  const [categoryStats, setCategoryStats] = useState<CategoryStats | null>(null);
+  const [report, setReport] = useState<{ data: ReportSummary; query: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<ReportFormat | "print" | null>(null);
 
-  const load = useCallback(async () => {
-    setReportsError(false);
-    const [reportsResult, categoryResult] = await Promise.allSettled([getReports(), getCategoryStats()]);
-    if (reportsResult.status === "fulfilled") setReports(reportsResult.value);
-    else setReportsError(true);
-    if (categoryResult.status === "fulfilled") setCategoryStats(categoryResult.value);
-  }, []);
+  // Rooms for the picker: a teacher's own rooms, or every room in the school.
+  const roomsQuery = rangeQuery(rangeFor("this_week"));
+  const rooms = useLoad(role ? `report-rooms:${roomsQuery}` : null, () => getRoomRisk(roomsQuery));
+  const options = scopeOptionsFor(role, rooms.data?.rooms ?? []);
+  const scope = options.find((option) => option.value === picked) ?? options[0] ?? null;
 
-  useEffect(() => {
-    const timer = setTimeout(() => void load(), 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-
-  const week = useMemo(() => {
-    const since = startOfWeek(now);
-    const inWeek = alerts.filter((alert) => new Date(alert.created_at).getTime() >= since);
-    return {
-      total: inWeek.length,
-      high: inWeek.filter((alert) => alert.severity === "high").length,
-      reviewed: inWeek.filter((alert) => alert.status === "reviewed" || alert.status === "resolved").length,
-    };
-  }, [alerts, now]);
-
-  const handleGenerate = async (event: React.FormEvent) => {
+  const generate = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!dateFrom || !dateTo || dateFrom > dateTo) {
-      toast.error("The start date must be on or before the end date.");
+    const problem = periodProblem(input);
+    if (problem) {
+      setError(problem);
       return;
     }
+    const query = reportQuery(input, scope?.value || null);
     setGenerating(true);
+    setError(null);
     try {
-      const report = await generateReport({ date_from: dateFrom, date_to: dateTo });
-      setReports((current) => [report, ...(current ?? [])]);
-      toast.success("Report generated");
+      setReport({ data: await getReportSummary(query), query });
     } catch (caught) {
-      toast.error(caught instanceof Error ? `${caught.message} The report was not generated.` : "The report was not generated. Try again.");
+      setError(caught instanceof ApiError ? caught.message : "The report couldn't be made. Try again.");
     } finally {
       setGenerating(false);
     }
   };
 
+  const download = async (format: ReportFormat, print = false) => {
+    if (!report) return;
+    // Open the tab now, while the click still counts, so the browser doesn't block it.
+    const tab = print ? window.open("", "_blank") : null;
+    setDownloading(print ? "print" : format);
+    try {
+      const { blob, disposition } = await downloadReportFile(report.query, format);
+      const url = URL.createObjectURL(blob);
+      if (tab) {
+        tab.location.href = url;
+      } else {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = reportFilename(disposition, report.data, format);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (caught) {
+      tab?.close();
+      toast.error(caught instanceof ApiError ? caught.message : "The file couldn't be downloaded. Try again.");
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const noRooms = isTeacher && !rooms.loading && rooms.errorStatus === null && options.length === 0;
+
   return (
     <Page>
       <PageHeader
         title="Reports"
-        description="Patterns in recorded alerts. These count possible concerns flagged by devices, not confirmed incidents."
+        description="Make a report of alert counts for a period, then download or print it. Reports show counts and words only, never names."
       />
 
-      {error && alerts.length === 0 && (
-        <div className="mb-6">
-          <ErrorState title="EchoSense can't load alert trends right now" onRetry={() => void refresh()}>
-            Check the internet connection, then try again.
-          </ErrorState>
-        </div>
+      {noRooms ? (
+        <Panel bodyClassName="">
+          <EmptyState title="No classroom assigned to you" icon={DoorOpen}>
+            Ask your school admin to assign your classroom. Your reports appear here after that.
+          </EmptyState>
+        </Panel>
+      ) : (
+        <Panel bodyClassName="p-4 sm:p-5">
+          <form onSubmit={generate} className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div>
+              <p className={labelClass} id="period-label">
+                Period
+              </p>
+              <div role="group" aria-labelledby="period-label" className="mt-1.5 inline-flex flex-wrap rounded-control border border-line-strong bg-bg p-0.5">
+                {PERIOD_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={input.period === option.value}
+                    onClick={() => setInput({ ...input, period: option.value })}
+                    className={`min-h-10 rounded-[6px] px-3 text-body font-medium ${
+                      input.period === option.value ? "bg-ink text-bg" : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <PeriodFields input={input} onChange={setInput} />
+
+            <div className="w-full sm:w-56">
+              <label htmlFor="report-scope" className={labelClass}>
+                {isTeacher ? "Classroom" : "Report for"}
+              </label>
+              <select
+                id="report-scope"
+                value={scope?.value ?? ""}
+                disabled={rooms.loading || options.length < 2}
+                onChange={(e) => setPicked(e.target.value)}
+                className={selectClass}
+              >
+                {rooms.loading && options.length === 0 && <option>Loading classrooms…</option>}
+                {options.map((option) => (
+                  <option key={option.value || "school"} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <Button type="submit" variant="primary" icon={FileText} pending={generating} disabled={isTeacher && !scope}>
+              Generate report
+            </Button>
+          </form>
+          {error && (
+            <p role="alert" className="mt-3 text-body text-danger">
+              {error}
+            </p>
+          )}
+        </Panel>
       )}
 
-      <section aria-labelledby="week-title" className="mb-8">
-        <h2 id="week-title" className="text-title font-semibold text-ink">
-          This week
-        </h2>
-        <dl className="mt-3 grid grid-cols-3 gap-4 sm:max-w-xl">
-          {[
-            ["Alerts", week.total],
-            ["High", week.high],
-            ["Reviewed or resolved", week.reviewed],
-          ].map(([label, value]) => (
-            <div key={label} className="border-l-2 border-line pl-3">
-              <dt className="text-small text-muted">{label}</dt>
-              <dd className="num text-figure font-medium text-ink">{loading ? "…" : value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <div className="mt-6">
+        {generating && !report ? (
+          <Panel bodyClassName="">
+            <LoadingRows rows={4} label="Making the report" />
+          </Panel>
+        ) : report ? (
+          <ReportPreview
+            report={report.data}
+            downloading={downloading}
+            onDownload={(format) => void download(format)}
+            onPrint={() => void download("pdf", true)}
+          />
+        ) : !noRooms && rooms.errorStatus !== null ? (
+          <SectionError status={rooms.errorStatus} onRetry={rooms.reload} />
+        ) : null}
+      </div>
+    </Page>
+  );
+}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <AlertsPerDayBar alerts={alerts} />
-        <SeverityBreakdown alerts={alerts} />
-        <CommonTimes alerts={alerts} />
-        <ConcernTypes stats={categoryStats} alerts={alerts} />
-        <LanguageBreakdown alerts={alerts} />
-        <CommonWords alerts={alerts} />
+function PeriodFields({ input, onChange }: { input: PeriodInput; onChange: (input: PeriodInput) => void }) {
+  const field = (id: string, label: string, type: "date" | "week" | "month", key: keyof PeriodInput, extra?: { min?: string; max?: string }) => (
+    <div>
+      <label htmlFor={id} className={labelClass}>
+        {label}
+      </label>
+      <input
+        id={id}
+        type={type}
+        value={input[key]}
+        {...extra}
+        onChange={(e) => onChange({ ...input, [key]: e.target.value })}
+        className={`${inputClass} w-44`}
+      />
+    </div>
+  );
+  if (input.period === "daily") return field("report-day", "Day", "date", "day");
+  if (input.period === "weekly") return field("report-week", "Week", "week", "week");
+  if (input.period === "monthly") return field("report-month", "Month", "month", "month");
+  return (
+    <>
+      {field("report-from", "From", "date", "from", { max: input.to || undefined })}
+      {field("report-to", "To", "date", "to", { min: input.from || undefined })}
+    </>
+  );
+}
+
+function ReportPreview({
+  report,
+  downloading,
+  onDownload,
+  onPrint,
+}: {
+  report: ReportSummary;
+  downloading: ReportFormat | "print" | null;
+  onDownload: (format: ReportFormat) => void;
+  onPrint: () => void;
+}) {
+  const t = report.totals;
+  const busy = downloading !== null;
+  const categories = Object.entries(report.categories ?? {}).sort((a, b) => b[1] - a[1]);
+  const perRoom = report.audience === "school" ? rankRooms(report.per_room ?? []) : [];
+  const empty = t.total === 0;
+
+  return (
+    <article aria-labelledby="report-title" className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-panel border border-line bg-bg p-4 sm:p-5">
+        <div className="min-w-0">
+          <h2 id="report-title" className="text-title font-semibold text-ink">
+            {report.title}
+          </h2>
+          <p className="mt-1 text-body text-muted">
+            {report.scope_label} · {report.date_range_label}
+          </p>
+          <p className="num mt-3 text-body-lg font-semibold text-ink">
+            {report.scope_label} as of {report.date_range_label}: {report.summary_line}
+          </p>
+          {report.generated_at && (
+            <p className="mt-1 text-small text-muted">Generated {formatGenerated(report.generated_at)} (Philippine time)</p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button icon={FileText} pending={downloading === "pdf"} disabled={busy} onClick={() => onDownload("pdf")}>
+            Download PDF
+          </Button>
+          <Button icon={FileSpreadsheet} pending={downloading === "xlsx"} disabled={busy} onClick={() => onDownload("xlsx")}>
+            Download Excel
+          </Button>
+          <Button icon={Printer} pending={downloading === "print"} disabled={busy} onClick={onPrint}>
+            Print
+          </Button>
+        </div>
       </div>
 
-      <section aria-labelledby="generate-title" className="mt-10">
-        <h2 id="generate-title" className="text-title font-semibold text-ink">
-          Saved reports
-        </h2>
-        <p className="mt-1 text-body text-muted">Generate a report to keep a count of alerts for a date range.</p>
-        <form onSubmit={handleGenerate} className="mt-4 flex flex-wrap items-end gap-3">
-          <div>
-            <label htmlFor="report-from" className={labelClass}>
-              From
-            </label>
-            <input
-              id="report-from"
-              type="date"
-              value={dateFrom}
-              max={dateTo}
-              onChange={(event) => setDateFrom(event.target.value)}
-              className={`${inputClass} w-44`}
-            />
-          </div>
-          <div>
-            <label htmlFor="report-to" className={labelClass}>
-              To
-            </label>
-            <input
-              id="report-to"
-              type="date"
-              value={dateTo}
-              min={dateFrom}
-              max={isoDay(now)}
-              onChange={(event) => setDateTo(event.target.value)}
-              className={`${inputClass} w-44`}
-            />
-          </div>
-          <Button type="submit" variant="primary" icon={FileText} pending={generating}>
-            Generate report
-          </Button>
-        </form>
+      {empty && <Note icon={Inbox}>No alerts in this period.</Note>}
 
-        <Panel className="mt-4" bodyClassName="">
-          {reportsError ? (
-            <div className="p-4">
-              <ErrorState title="Saved reports couldn't be loaded" onRetry={() => void load()}>
-                Check the internet connection, then try again.
-              </ErrorState>
-            </div>
-          ) : reports === null ? (
-            <LoadingRows rows={2} label="Loading reports" />
-          ) : reports.length === 0 ? (
-            <EmptyState title="No reports yet" icon={FileText}>
-              Choose a date range above and select Generate report.
-            </EmptyState>
+      <LevelTotals
+        totals={{ low: t.low, medium: t.medium, high: t.high, total: t.total, actionNeeded: t.action_needed }}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Risk level" description="From the points of every alert in this period">
+          <RiskBadge
+            room={{ level: t.risk_level, level_label: t.risk_level_label, score: t.score, action_needed: t.action_needed, trend: t.trend }}
+          />
+        </Panel>
+        <Panel title="Action needed" description="Serious alerts and whether someone has handled them">
+          <dl className="grid grid-cols-3 gap-3">
+            {[
+              { label: "Need action", value: t.action_needed, tone: t.action_needed > 0 ? "text-sev-high" : "text-ink" },
+              { label: "Acknowledged", value: t.acknowledged, tone: "text-ink" },
+              { label: "Still open", value: t.open, tone: "text-ink" },
+            ].map((item) => (
+              <div key={item.label}>
+                <dt className="text-small text-muted">{item.label}</dt>
+                <dd className={`num text-figure font-semibold ${item.tone}`}>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+      </div>
+
+      <Panel title={trendHeading(report.trend_granularity)} description="High, Medium and Low alerts" bodyClassName="p-4 sm:p-5">
+        {report.trend.length === 0 ? (
+          <p className="text-body text-muted">No alerts in this period.</p>
+        ) : (
+          <TrendChart report={report} />
+        )}
+      </Panel>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Words heard most" description="Top 10, by level" bodyClassName="">
+          {report.top_words.length === 0 ? (
+            <p className="p-4 text-body text-muted sm:p-5">No words heard in this period.</p>
+          ) : (
+            <TopWords words={report.top_words} limit={10} />
+          )}
+        </Panel>
+        <Panel title="Types of concern" bodyClassName="">
+          {categories.length === 0 ? (
+            <p className="p-4 text-body text-muted sm:p-5">No types of concern recorded in this period.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {categories.map(([name, count]) => (
+                <li key={name} className="flex items-center justify-between px-4 py-2.5 text-body sm:px-5">
+                  <span className="text-ink">{categoryLabel(name)}</span>
+                  <span className="num font-semibold text-ink">{count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      {report.audience === "school" && (
+        <Panel title="Classrooms by risk" description="Riskiest first" bodyClassName="">
+          {perRoom.length === 0 ? (
+            <p className="p-4 text-body text-muted sm:p-5">No classrooms in this report.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-body">
                 <thead className="border-b border-line text-small text-muted">
                   <tr>
-                    <th scope="col" className="px-4 py-2.5 font-normal">Date range</th>
-                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Alerts</th>
-                    <th scope="col" className="px-4 py-2.5 text-right font-normal">False alerts</th>
-                    <th scope="col" className="hidden px-4 py-2.5 font-normal sm:table-cell">Created by</th>
-                    <th scope="col" className="px-4 py-2.5 font-normal">Created</th>
+                    <th scope="col" className="px-4 py-2.5 font-normal sm:px-5">Classroom</th>
+                    <th scope="col" className="px-4 py-2.5 font-normal">Risk</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">High</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Medium</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Low</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Need action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {reports.map((report) => (
-                    <tr key={report.report_id}>
-                      <td className="num px-4 py-3 text-ink">
-                        {report.date_from && report.date_to
-                          ? `${formatDate(`${report.date_from}T00:00:00`)} to ${formatDate(`${report.date_to}T00:00:00`)}`
-                          : "Date range not recorded"}
+                  {perRoom.map((room) => (
+                    <tr key={room.classroom_id}>
+                      <th scope="row" className="px-4 py-3 font-medium text-ink sm:px-5">{room.classroom_name}</th>
+                      <td className="px-4 py-3">
+                        <RiskBadge room={{ ...room, trend: null }} />
                       </td>
-                      <td className="num px-4 py-3 text-right text-ink">{report.total_incidents}</td>
-                      <td className="num px-4 py-3 text-right text-ink">
-                        <FalseAlertRate counts={report.outcome_counts} />
+                      <td className="num px-4 py-3 text-right text-ink">{room.high}</td>
+                      <td className="num px-4 py-3 text-right text-ink">{room.medium}</td>
+                      <td className="num px-4 py-3 text-right text-ink">{room.low}</td>
+                      <td className={`num px-4 py-3 text-right ${room.action_needed > 0 ? "font-semibold text-sev-high" : "text-ink"}`}>
+                        {room.action_needed}
                       </td>
-                      <td className="hidden px-4 py-3 text-muted sm:table-cell">{report.generated_by_email ?? "—"}</td>
-                      <td className="num px-4 py-3 text-muted">{formatTimestamp(report.generated_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -211,17 +357,44 @@ export default function ReportsPage() {
             </div>
           )}
         </Panel>
-      </section>
-    </Page>
+      )}
+    </article>
   );
 }
 
-function FalseAlertRate({ counts }: { counts: Report["outcome_counts"] }) {
-  const rate = falseAlertRate(counts);
-  if (!rate) return <span className="text-muted">No outcomes yet</span>;
+function TrendChart({ report }: { report: ReportSummary }) {
+  const data = report.trend.map((point) => ({
+    label: point.label.replace(/, \d{4}$/, ""),
+    High: point.high,
+    Medium: point.medium,
+    Low: point.low,
+  }));
   return (
-    <span title={`${rate.falseAlerts} of ${rate.withOutcome} alerts with an outcome were false alerts`}>
-      {rate.percent}%<span className="text-small text-muted">{` (${rate.falseAlerts} of ${rate.withOutcome})`}</span>
-    </span>
+    <figure>
+      <figcaption className="sr-only">
+        {trendHeading(report.trend_granularity)}: {report.trend.map((p) => `${p.label} ${p.total}`).join(", ")}
+      </figcaption>
+      <div className="h-64" aria-hidden="true">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 4, right: 4, left: -24, bottom: 0 }} barCategoryGap={8}>
+            <CartesianGrid vertical={false} stroke="var(--line)" />
+            <XAxis dataKey="label" tick={{ fill: "var(--muted)", fontSize: 12 }} axisLine={false} tickLine={false} />
+            <YAxis allowDecimals={false} tick={{ fill: "var(--muted)", fontSize: 12 }} axisLine={false} tickLine={false} />
+            <Tooltip
+              cursor={{ fill: "var(--surface)" }}
+              contentStyle={{ background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 8, color: "var(--ink)" }}
+            />
+            <Bar dataKey="High" stackId="level" fill="var(--sev-high)" maxBarSize={36} />
+            <Bar dataKey="Medium" stackId="level" fill="var(--sev-medium)" maxBarSize={36} />
+            <Bar dataKey="Low" stackId="level" fill="var(--sev-low)" radius={[4, 4, 0, 0]} maxBarSize={36} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="mt-2 flex gap-4 text-small text-muted" aria-hidden="true">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sev-high" />High</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sev-medium" />Medium</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sev-low" />Low</span>
+      </p>
+    </figure>
   );
 }

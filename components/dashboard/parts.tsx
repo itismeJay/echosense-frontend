@@ -37,12 +37,12 @@ export function RiskBadge({
   room,
   showReason = true,
 }: {
-  room: Pick<RoomRisk, "level" | "level_label" | "score" | "action_needed" | "trend">;
+  room: Pick<RoomRisk, "level" | "level_label" | "score" | "action_needed"> & { trend?: RoomRisk["trend"] | null };
   showReason?: boolean;
 }) {
   const style = riskStyle(room.level, room.level_label);
   const Icon = RISK_ICON[style.tone];
-  const Trend = TREND_ICON[room.trend?.direction] ?? ArrowRight;
+  const Trend = TREND_ICON[room.trend?.direction ?? "same"] ?? ArrowRight;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className={`inline-flex items-center gap-1.5 rounded-tag border px-2 py-1 text-body font-semibold ${style.className}`}>
