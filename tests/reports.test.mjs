@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   defaultPeriodInput,
+  falseAlertRateText,
   isoWeekOf,
   periodProblem,
   reportExportPath,
@@ -69,4 +70,16 @@ test("downloads call /reports/export with the format and keep the server filenam
   assert.match(api, /apiFetch<ReportSummary>\(`\/reports\/summary\?\$\{query\}`\)/);
   assert.match(api, /await apiRequest\(reportExportPath\(query, format\)\)/);
   assert.match(api, /res\.blob\(\)/);
+});
+
+test("download name: encoded, malformed and path-like headers", () => {
+  assert.equal(reportFilename("attachment; filename*=UTF-8''echosense%20report.pdf", null, "pdf"), "echosense report.pdf");
+  assert.equal(reportFilename('attachment; filename="../x/report.xlsx"', null, "xlsx"), "report.xlsx");
+  assert.equal(reportFilename("attachment; filename*=UTF-8''bad%E0.pdf", null, "pdf"), "bad%E0.pdf");
+});
+
+test("false alert rate: percent, or not enough reviews", () => {
+  assert.equal(falseAlertRateText(0.125), "False alert rate: 13%");
+  assert.equal(falseAlertRateText(0), "False alert rate: 0%");
+  assert.equal(falseAlertRateText(null), "Not enough reviews yet");
 });

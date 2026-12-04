@@ -19,6 +19,7 @@ import {
   PERIOD_OPTIONS,
   categoryLabel,
   defaultPeriodInput,
+  falseAlertRateText,
   formatGenerated,
   periodProblem,
   reportFilename,
@@ -287,6 +288,26 @@ function ReportPreview({
           </dl>
         </Panel>
       </div>
+
+      {report.review_results && (
+        <Panel title="Teacher review results" description="How often the system was wrong, based on teacher reviews.">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {[
+              { label: "Confirmed", value: report.review_results.confirmed },
+              { label: "False alert", value: report.review_results.false_alert },
+              { label: "Joking", value: report.review_results.joking },
+              { label: "Misheard", value: report.review_results.misheard },
+              { label: "Not reviewed", value: report.review_results.not_reviewed },
+            ].map((item) => (
+              <div key={item.label}>
+                <dt className="text-small text-muted">{item.label}</dt>
+                <dd className="num text-figure font-semibold text-ink">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="num mt-4 text-body font-semibold text-ink">{falseAlertRateText(report.review_results.false_alert_rate)}</p>
+        </Panel>
+      )}
 
       <Panel title={trendHeading(report.trend_granularity)} description="High, Medium and Low alerts" bodyClassName="p-4 sm:p-5">
         {report.trend.length === 0 ? (

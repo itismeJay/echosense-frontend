@@ -66,8 +66,26 @@ export interface ReportSummary {
   trend_granularity: "day" | "week" | string;
   trend: ReportTrendPoint[];
   per_room: RoomRisk[] | null;
+  review_results?: ReviewResults | null;
   generated_by: string | null;
   generated_at: string | null;
+}
+
+export interface ReviewResults {
+  confirmed: number;
+  false_alert: number;
+  joking: number;
+  misheard: number;
+  not_reviewed: number;
+  reviewed: number;
+  /** 0-1, null when nothing was reviewed */
+  false_alert_rate: number | null;
+}
+
+/** "False alert rate: 12%", or a plain note when nothing was reviewed yet. */
+export function falseAlertRateText(rate: number | null | undefined): string {
+  if (rate == null || !Number.isFinite(rate)) return "Not enough reviews yet";
+  return `False alert rate: ${Math.round(rate * 100)}%`;
 }
 
 function pad(n: number): string {
@@ -152,8 +170,17 @@ export function scopeOptionsFor(
 
 /** Filename from Content-Disposition, else the server's pattern built from the report. */
 export function reportFilename(disposition: string | null, report: Pick<ReportSummary, "scope_label" | "from" | "to"> | null, format: ReportFormat): string {
-  const match = disposition && /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-  if (match) return decodeURIComponent(match[1]);
+  const match = disposition && (/filename\*=UTF-8''([^;]+)/i.exec(disposition) ?? /filename="?([^";]+)"?/i.exec(disposition));
+  if (match) {
+    let name = match[1];
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      // Keep the undecoded value.
+    }
+    const safe = name.split(/[\\/]/).pop()?.trim();
+    if (safe) return safe;
+  }
   const slug = (report?.scope_label ?? "report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const from = report?.from.slice(0, 10) ?? "";
   const to = report?.to.slice(0, 10) ?? "";
