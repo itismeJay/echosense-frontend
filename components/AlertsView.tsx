@@ -96,6 +96,7 @@ export default function AlertsView({
   const [to, setTo] = useState("");
   const [classroom, setClassroom] = useState(initialClassroom);
   const [page, setPage] = useState(0);
+  const [query, setQuery] = useState("");
 
   const waitingCount = alerts.filter(needsReview).length;
   const classrooms = useMemo(
@@ -106,6 +107,7 @@ export default function AlertsView({
     [alerts, initialClassroom]
   );
 
+  const needle = query.trim().toLowerCase();
   const filtered = useMemo(() => {
     return alerts.filter((alert) => {
       if (tab === "review" && !needsReview(alert)) return false;
@@ -114,20 +116,22 @@ export default function AlertsView({
       const day = localDate(alert.created_at);
       if (from && day < from) return false;
       if (to && day > to) return false;
+      if (needle && !`${alert.transcript ?? ""} ${classroomLabel(alert)}`.toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [alerts, tab, severity, classroom, from, to]);
+  }, [alerts, tab, severity, classroom, from, to, needle]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const shown = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
-  const filtersActive = severity !== "all" || from !== "" || to !== "" || classroom !== "";
+  const filtersActive = severity !== "all" || from !== "" || to !== "" || classroom !== "" || needle !== "";
 
   const resetFilters = () => {
     setSeverity("all");
     setFrom("");
     setTo("");
     setClassroom("");
+    setQuery("");
     setPage(0);
   };
 
@@ -159,7 +163,20 @@ export default function AlertsView({
         ]}
       />
 
-      <section aria-label="Filters" className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-[10rem_10rem_10rem_minmax(10rem,14rem)_auto] md:items-end">
+      <section aria-label="Filters" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(12rem,1fr)_9rem_11rem_10rem_10rem_auto] lg:items-end">
+        <div className="col-span-2 lg:col-span-1">
+          <label htmlFor="filter-search" className={labelClass}>
+            Search
+          </label>
+          <input
+            id="filter-search"
+            type="search"
+            value={query}
+            onChange={(event) => onFilter(setQuery)(event.target.value)}
+            placeholder="Words heard or classroom"
+            className={inputClass}
+          />
+        </div>
         <div>
           <label htmlFor="filter-severity" className={labelClass}>
             Severity
@@ -221,7 +238,7 @@ export default function AlertsView({
           />
         </div>
         {filtersActive && (
-          <div className="col-span-2 md:col-span-1">
+          <div className="col-span-2 lg:col-span-1">
             <Button variant="ghost" onClick={resetFilters}>
               Clear filters
             </Button>
@@ -256,7 +273,7 @@ export default function AlertsView({
               icon={SearchX}
               action={<Button onClick={resetFilters}>Clear filters</Button>}
             >
-              Try a wider date range or a different classroom.
+              Try other words, a wider date range or a different classroom.
             </EmptyState>
           ) : tab === "review" ? (
             <EmptyState title="No alerts need review" icon={BellRing}>
@@ -265,7 +282,7 @@ export default function AlertsView({
             </EmptyState>
           ) : (
             <EmptyState title="No alerts yet" icon={BellRing}>
-              Alerts appear here when a classroom device picks up a possible concern.
+              Alerts appear here when a classroom device hears monitored words.
               {isTeacher && ` ${TEACHER_ROOMS_NOTE}`}
             </EmptyState>
           )}

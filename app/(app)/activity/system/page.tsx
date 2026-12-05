@@ -1,5 +1,6 @@
 "use client";
 
+import { plainLabel } from "@/lib/labels";
 import {
   useCallback,
   useEffect,
@@ -237,7 +238,7 @@ export default function SystemLogsPage() {
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                     <div className="flex shrink-0 flex-wrap items-center gap-2 sm:w-52">
                       <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink">
-                        {log.type}
+                        {plainLabel(log.type)}
                       </span>
                       <time
                         dateTime={log.timestamp}

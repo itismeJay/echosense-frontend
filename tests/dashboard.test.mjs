@@ -92,7 +92,7 @@ test("take action banner shows only for open, certain, action-needed alerts", ()
 
 test("take action banner text uses the reason, room and Manila time", () => {
   const alert = { action_needed_reason: "threat", classroom_name: "Classroom 2", location: "x", created_at: "2026-12-02T03:04:05Z" };
-  assert.equal(actionBannerText(alert), "Take action: threat — Classroom 2, Dec 2, 11:04 AM");
+  assert.equal(actionBannerText(alert), "Take action: threat — Classroom 2, Dec 2, 2026, 11:04 AM");
   assert.match(actionBannerText({ ...alert, action_needed_reason: null }), /^Take action: serious alert — /);
 });
 
@@ -105,7 +105,7 @@ test("acknowledged by: plain role words and Manila time", () => {
       acknowledged_by: { id: 12, name: "teacher@school.example", role: "staff" },
       acknowledged_at: "2026-12-02T03:04:05Z",
     }),
-    "Acknowledged by teacher@school.example (Teacher) at Dec 2, 11:04 AM"
+    "Acknowledged by teacher@school.example (Teacher) at Dec 2, 2026, 11:04 AM"
   );
   assert.equal(acknowledgedText({ acknowledged_by: null, acknowledged_at: null }), null);
 });

@@ -63,7 +63,7 @@ function AlertRow({
       onAnimationEnd={leaving ? onLeft : undefined}
     >
       <SeverityStripe severity={alert.severity} />
-      <div className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[4.5rem_minmax(7rem,11rem)_1fr_8.5rem_auto]">
+      <div className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[4.5rem_minmax(7rem,11rem)_1fr_10.5rem_auto]">
         <div className="col-span-2 flex items-center gap-2 md:col-span-1">
           <SeverityTag severity={alert.severity} />
           <span className="num text-small text-muted md:hidden">{formatWhen(alert.created_at)}</span>
@@ -113,7 +113,7 @@ function AlertRow({
           )}
         </div>
 
-        <span className="num hidden text-right text-body text-muted md:block">{formatWhen(alert.created_at)}</span>
+        <span className="num hidden whitespace-nowrap text-right text-small text-muted md:block">{formatWhen(alert.created_at)}</span>
 
         <div className="relative z-10 col-start-2 row-start-2 flex justify-end md:col-start-auto md:row-start-auto">
           {needsReview(alert) ? (

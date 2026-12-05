@@ -120,11 +120,11 @@ test("invalid and missing timestamps never throw", () => {
 });
 
 test("formats stable action values without changing filter values", () => {
-  assert.equal(formatAuditAction("LOGIN_FAILED"), "Failed Login");
-  assert.equal(formatAuditAction("CREATE_USER"), "Created User");
+  assert.equal(formatAuditAction("LOGIN_FAILED"), "Sign-in failed");
+  assert.equal(formatAuditAction("CREATE_USER"), "Added a person");
   assert.equal(
     formatAuditAction("Updated System Settings"),
-    "Updated System Settings"
+    "Updated system settings"
   );
 });
 

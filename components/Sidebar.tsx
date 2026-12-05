@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCurrentUser } from "@/lib/auth";
-import { accessRoleOf, activeNavHref, navItemsFor, type NavIconKey } from "@/lib/access";
+import { accessRoleOf, activeNavHref, groupNavItems, navItemsFor, type NavIconKey } from "@/lib/access";
 import { needsReview } from "@/lib/alert-presentation";
 import { useAlerts } from "@/lib/AlertsProvider";
 import { useSchoolScope } from "@/lib/school-scope";
@@ -55,7 +55,7 @@ function useNavItems() {
   const scope = useSchoolScope();
   const role = accessRoleOf(user);
   const mode = role === "super_admin" && !scope ? "platform" : "school";
-  return { items: user ? navItemsFor(role, mode) : [], mode };
+  return { items: user ? navItemsFor(role, mode) : [], mode, isAdmin: role === "admin" || role === "super_admin" };
 }
 
 function ConnectionLine({ collapsed }: { collapsed: boolean }) {
@@ -89,44 +89,58 @@ function NavList({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const { items } = useNavItems();
+  const { items, isAdmin } = useNavItems();
   const { alerts } = useAlerts();
   const reviewCount = alerts.filter(needsReview).length;
   const active = activeNavHref(items, pathname);
 
   return (
-    <ul className="space-y-0.5">
-      {items.map(({ href, icon, label }) => {
-        const Icon = NAV_ICONS[icon];
-        const isActive = href === active;
-        const count = href === "/alerts" && reviewCount > 0 ? reviewCount : null;
+    <div className="space-y-4">
+      {groupNavItems(items).map((section, index) => {
+        const heading = section.group === "admin" && !isAdmin ? "Account" : section.label;
         return (
-          <li key={href}>
-            <Link
-              href={href}
-              onClick={onNavigate}
-              aria-current={isActive ? "page" : undefined}
-              aria-label={collapsed ? (count ? `${label}, ${count} need review` : label) : undefined}
-              title={collapsed ? label : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-control px-3 text-body font-medium transition-colors ${
-                collapsed ? "justify-center" : ""
-              } ${isActive ? "bg-brand text-brand-ink" : "text-ink hover:bg-bg"}`}
-            >
-              <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
-              {!collapsed && count !== null && (
-                <span
-                  className={`num rounded-tag px-1.5 text-small ${isActive ? "bg-brand-ink text-brand" : "bg-ink text-bg"}`}
-                  aria-label={`${count} need review`}
-                >
-                  {count}
-                </span>
-              )}
-            </Link>
-          </li>
+        <div key={section.group} role="group" aria-label={heading}>
+          {collapsed ? (
+            index > 0 && <hr className="mx-2 mb-2 border-line" aria-hidden="true" />
+          ) : (
+            <p className="px-3 pb-1 text-small font-medium text-muted">{heading}</p>
+          )}
+          <ul className="space-y-0.5">
+            {section.items.map(({ href, icon, label }) => {
+              const Icon = NAV_ICONS[icon];
+              const isActive = href === active;
+              const count = href === "/alerts" && reviewCount > 0 ? reviewCount : null;
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    onClick={onNavigate}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={collapsed ? (count ? `${label}, ${count} need review` : label) : undefined}
+                    title={collapsed ? label : undefined}
+                    className={`flex min-h-11 items-center gap-3 rounded-control px-3 text-body font-medium transition-colors ${
+                      collapsed ? "justify-center" : ""
+                    } ${isActive ? "bg-brand text-brand-ink" : "text-ink hover:bg-bg"}`}
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                    {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+                    {!collapsed && count !== null && (
+                      <span
+                        className={`num rounded-tag px-1.5 text-small ${isActive ? "bg-brand-ink text-brand" : "bg-ink text-bg"}`}
+                        aria-label={`${count} need review`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
         );
       })}
-    </ul>
+    </div>
   );
 }
 

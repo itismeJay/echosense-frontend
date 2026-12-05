@@ -6,14 +6,9 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Menu from "@/components/ui/Menu";
 import { logout, useCurrentUser } from "@/lib/auth";
 import { accessRoleOf } from "@/lib/access";
+import { roleLabel } from "@/lib/labels";
 import { clearSchoolScope, useSchoolScope } from "@/lib/school-scope";
 
-const ROLE_LABEL = {
-  super_admin: "Platform administrator",
-  admin: "School administrator",
-  counselor: "Guidance counselor",
-  staff: "Teacher",
-} as const;
 
 function initials(email: string): string {
   const local = email.split("@")[0] ?? "";
@@ -99,7 +94,7 @@ export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
               label: (
                 <>
                   <span className="block truncate text-body font-medium text-ink">{user.email}</span>
-                  <span className="block text-small text-muted">{role ? ROLE_LABEL[role] : ""}</span>
+                  <span className="block text-small text-muted">{role ? roleLabel(role) : ""}</span>
                 </>
               ),
             },

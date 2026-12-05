@@ -245,6 +245,50 @@ export function LoadingRows({ rows = 3, label = "Loading" }: { rows?: number; la
   );
 }
 
+// ── Tables ──────────────────────────────────────────────────────────
+// One table style everywhere: bordered panel, sticky header under the top bar, row dividers
+// with light zebra striping, hover highlight.
+
+export const tableWrapClass = "overflow-x-auto rounded-panel border border-line lg:overflow-visible";
+export const tableClass = "w-full border-separate border-spacing-0 text-left text-body";
+export const theadClass =
+  "text-small text-muted [&_th]:sticky [&_th]:top-14 [&_th]:z-10 [&_th]:border-b [&_th]:border-line [&_th]:bg-surface [&_th]:px-4 [&_th]:py-2.5 [&_th]:font-medium [&_th:first-child]:rounded-tl-panel [&_th:last-child]:rounded-tr-panel";
+export const tbodyClass =
+  "[&_td]:border-b [&_td]:border-line [&>tr:last-child>td]:border-b-0 [&>tr:nth-child(even)]:bg-surface/50 [&>tr:hover]:bg-surface";
+
+/** "1–25 of 80" with Previous / Next, under a long table. */
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onPage,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+}) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  if (total === 0) return null;
+  return (
+    <nav aria-label="Pages" className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <p className="num text-body text-muted" aria-live="polite">
+        {page * pageSize + 1}–{Math.min(total, (page + 1) * pageSize)} of {total}
+      </p>
+      {pageCount > 1 && (
+        <div className="flex gap-2">
+          <Button size="sm" disabled={page === 0} onClick={() => onPage(page - 1)}>
+            Previous
+          </Button>
+          <Button size="sm" disabled={page >= pageCount - 1} onClick={() => onPage(page + 1)}>
+            Next
+          </Button>
+        </div>
+      )}
+    </nav>
+  );
+}
+
 // ── Form controls ──────────────────────────────────────────────────
 
 export const labelClass = "block text-body font-medium text-ink";

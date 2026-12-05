@@ -96,8 +96,9 @@ view (super admin with no entered school = platform). Alerts carry `outside_scho
 - Severity is always a word plus color (High red, Medium amber, Low green; room levels Action needed red, Watch amber, Normal green).
 - Theme: Light / Dark / System (default System), `lib/theme.ts` + `lib/theme-provider.tsx` (`useTheme`). Saved per user in localStorage (`echosense.theme.user.<id>`, plus `.device` for the login page); `THEME_INIT_SCRIPT` in the root `<head>` applies it before first paint. Switch: top bar, account menu > Appearance, Settings > Appearance.
 - Shared primitives: `components/ui` (Button, Page, PageHeader, Panel, TabLinks, EmptyState, ErrorState,
-  Field, Menu) and `components/ui/status.tsx` (SeverityTag, SeverityStripe, ReviewState, DeviceStatus).
+  Field, Menu, Pagination, table classes `tableWrapClass`/`tableClass`/`theadClass`/`tbodyClass`) and `components/ui/status.tsx` (SeverityTag, SeverityStripe, ReviewState, DeviceStatus).
 - Motion only in response to actions (`animate-pop-in`, `animate-row-out`); reduced motion is respected.
+- Plain words only: server values go through `lib/labels.ts` (`roleLabel`, `plainLabel`); dates via `formatDateTime` ("Dec 5, 2026, 10:42 AM"). Sidebar sections come from `NavItemConfig.group` (Monitoring / School / Admin; Account for non-admins).
 - No emojis in UI. Empty and error states say what to do next.
 
 ## Key types (`lib/types.ts`)

@@ -120,32 +120,51 @@ export type NavIconKey =
   | "boxes"
   | "words";
 
+export type NavGroup = "monitoring" | "school" | "admin" | "platform";
+
 export interface NavItemConfig {
   href: string;
   icon: NavIconKey;
   label: string;
+  group: NavGroup;
+}
+
+/** Sidebar section headings, in order. */
+export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
+  monitoring: "Monitoring",
+  school: "School",
+  platform: "Platform",
+  admin: "Admin",
+};
+
+/** Items split into their sidebar sections, keeping order; empty sections are dropped. */
+export function groupNavItems(items: NavItemConfig[]): { group: NavGroup; label: string; items: NavItemConfig[] }[] {
+  const order: NavGroup[] = ["monitoring", "school", "platform", "admin"];
+  return order
+    .map((group) => ({ group, label: NAV_GROUP_LABELS[group], items: items.filter((item) => item.group === group) }))
+    .filter((section) => section.items.length > 0);
 }
 
 export type NavMode = "school" | "platform";
 
 /** One school's pages: what staff, counselors and admins see, and a super admin inside a school. */
 const SCHOOL_NAV: NavItemConfig[] = [
-  { href: "/overview", icon: "overview", label: "Dashboard" },
-  { href: "/alerts", icon: "alerts", label: "Alerts" },
-  { href: "/reports", icon: "reports", label: "Reports" },
-  { href: "/classrooms", icon: "classrooms", label: "Classrooms" },
-  { href: "/people", icon: "people", label: "People" },
-  { href: "/activity", icon: "activity", label: "Activity" },
-  { href: "/settings", icon: "settings", label: "Settings" },
+  { href: "/overview", icon: "overview", label: "Dashboard", group: "monitoring" },
+  { href: "/alerts", icon: "alerts", label: "Alerts", group: "monitoring" },
+  { href: "/reports", icon: "reports", label: "Reports", group: "monitoring" },
+  { href: "/classrooms", icon: "classrooms", label: "Classrooms and devices", group: "school" },
+  { href: "/people", icon: "people", label: "People", group: "school" },
+  { href: "/activity", icon: "activity", label: "Activity log", group: "admin" },
+  { href: "/settings", icon: "settings", label: "Settings", group: "admin" },
 ];
 
 /** A super admin outside any school. */
 const PLATFORM_NAV: NavItemConfig[] = [
-  { href: "/schools", icon: "schools", label: "All schools" },
-  { href: "/boxes", icon: "boxes", label: "Boxes" },
-  { href: "/settings/words", icon: "words", label: "Monitored words" },
-  { href: "/settings", icon: "settings", label: "Detection settings" },
-  { href: "/activity", icon: "activity", label: "Platform activity" },
+  { href: "/schools", icon: "schools", label: "All schools", group: "platform" },
+  { href: "/boxes", icon: "boxes", label: "Boxes", group: "platform" },
+  { href: "/settings/words", icon: "words", label: "Monitored words", group: "platform" },
+  { href: "/settings", icon: "settings", label: "Detection settings", group: "admin" },
+  { href: "/activity", icon: "activity", label: "Platform activity", group: "admin" },
 ];
 
 export function navItemsFor(role: AccessRole | null, mode: NavMode = "school"): NavItemConfig[] {

@@ -84,8 +84,8 @@ export default function ClassroomsPage() {
   return (
     <Page>
       <PageHeader
-        title="Classrooms"
-        description="Each classroom's device, whether it's online, and when it last checked in."
+        title="Classrooms and devices"
+        description="Each classroom's device, whether it's online, and when it last checked in. Add or move a device from its classroom."
         actions={
           <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
             Add classroom

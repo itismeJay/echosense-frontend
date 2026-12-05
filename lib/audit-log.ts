@@ -1,3 +1,4 @@
+import { humanize, roleLabel } from "./labels.ts";
 import type {
   AuditLog,
   AuditLogFilters,
@@ -153,19 +154,21 @@ export const DEFAULT_AUDIT_FILTERS: AuditLogFilters = {
 };
 
 const ACTION_LABELS: Record<string, string> = {
-  LOGIN: "Login",
-  LOGIN_FAILED: "Failed Login",
-  LOGOUT: "Logout",
-  CREATE_USER: "Created User",
-  UPDATE_USER: "Updated User",
-  DELETE_USER: "Deleted User",
-  RESET_PASSWORD: "Reset Password",
-  ASSIGN_TEACHER_CLASSROOMS: "Changed Teacher Rooms",
-  CHANGE_USER_ROLE: "Changed User Role",
-  ADD_MONITORED_TERM: "Added Monitored Term",
-  UPDATE_MONITORED_TERM: "Updated Monitored Term",
-  DELETE_MONITORED_TERM: "Deleted Monitored Term",
-  UPDATE_SETTINGS: "Updated Settings",
+  LOGIN: "Signed in",
+  LOGIN_FAILED: "Sign-in failed",
+  LOGOUT: "Signed out",
+  CREATE_USER: "Added a person",
+  UPDATE_USER: "Updated a person",
+  DELETE_USER: "Removed a person",
+  RESET_PASSWORD: "Reset a password",
+  CHANGE_PASSWORD: "Changed password",
+  ASSIGN_TEACHER_CLASSROOMS: "Changed a teacher's rooms",
+  CHANGE_USER_ROLE: "Changed a role",
+  ADD_MONITORED_TERM: "Added a monitored word",
+  UPDATE_MONITORED_TERM: "Updated a monitored word",
+  DELETE_MONITORED_TERM: "Deleted a monitored word",
+  UPDATE_SETTINGS: "Updated settings",
+  GENERATE_REPORT: "Made a report",
 };
 
 const SENSITIVE_METADATA_KEY =
@@ -175,19 +178,11 @@ export function formatAuditAction(action: string): string {
   const normalized = action.trim().replace(/[\s-]+/g, "_").toUpperCase();
   if (ACTION_LABELS[normalized]) return ACTION_LABELS[normalized];
 
-  return normalized
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-    .join(" ");
+  return humanize(normalized);
 }
 
 export function formatAuditRole(role: string | null): string {
-  if (!role?.trim()) return "Role unavailable";
-  return role
-    .trim()
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase());
+  return roleLabel(role);
 }
 
 export function sanitizeAuditMetadata(

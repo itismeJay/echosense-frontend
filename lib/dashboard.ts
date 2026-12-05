@@ -187,6 +187,7 @@ export function formatManilaDateTime(value: string | null | undefined): string {
     timeZone: DASHBOARD_TIME_ZONE,
     month: "short",
     day: "numeric",
+    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
   }).format(date);

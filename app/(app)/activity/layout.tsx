@@ -15,8 +15,8 @@ export default function ActivityLayout({ children }: { children: React.ReactNode
   return (
     <Page>
       <PageHeader
-        title={platform ? "Platform activity" : "Activity"}
-        description={platform ? "What happened across every school." : "What happened in this school's EchoSense account."}
+        title={platform ? "Platform activity" : "Activity log"}
+        description={platform ? "What happened across every school." : "Who did what in this school's EchoSense account, and messages from devices."}
       />
       <TabLinks
         label="Activity"

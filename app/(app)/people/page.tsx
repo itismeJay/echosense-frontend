@@ -17,8 +17,13 @@ import {
   LoadingRows,
   Page,
   PageHeader,
+  Pagination,
   inputClass,
   selectClass,
+  tableClass,
+  tableWrapClass,
+  tbodyClass,
+  theadClass,
 } from "@/components/ui";
 import {
   ApiError,
@@ -44,6 +49,8 @@ import {
   type NewUserRole,
 } from "@/lib/user-admin";
 import type { Classroom, PasswordResetResult, User } from "@/lib/types";
+
+const PEOPLE_PAGE_SIZE = 25;
 
 const ROLE_LABELS: Record<User["role"], string> = {
   admin: "School administrator",
@@ -74,6 +81,9 @@ export default function PeoplePage() {
   const creatorIsSuperAdmin = isSuperAdmin(currentUser);
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [page, setPage] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -226,6 +236,13 @@ export default function PeoplePage() {
   };
 
   const sorted = [...(users ?? [])].sort((a, b) => a.role.localeCompare(b.role) || a.email.localeCompare(b.email));
+  const needle = query.trim().toLowerCase();
+  const visible = sorted.filter(
+    (user) => (!roleFilter || user.role === roleFilter) && (!needle || user.email.toLowerCase().includes(needle))
+  );
+  const pageCount = Math.max(1, Math.ceil(visible.length / PEOPLE_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const shown = visible.slice(currentPage * PEOPLE_PAGE_SIZE, (currentPage + 1) * PEOPLE_PAGE_SIZE);
 
   return (
     <Page>
@@ -262,19 +279,58 @@ export default function PeoplePage() {
           </EmptyState>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-panel border border-line">
-          <table className="w-full text-left text-body">
-            <thead className="border-b border-line text-small text-muted">
+        <>
+        <section aria-label="Find people" className="mb-4 grid gap-3 sm:grid-cols-[minmax(12rem,22rem)_14rem]">
+          <Field id="people-search" label="Search">
+            <input
+              id="people-search"
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(0);
+              }}
+              placeholder="Email"
+              className={inputClass}
+            />
+          </Field>
+          <Field id="people-role" label="Role">
+            <select
+              id="people-role"
+              value={roleFilter}
+              onChange={(event) => {
+                setRoleFilter(event.target.value);
+                setPage(0);
+              }}
+              className={selectClass}
+            >
+              <option value="">Everyone</option>
+              <option value="staff">Teachers</option>
+              <option value="counselor">Guidance counselors</option>
+              <option value="admin">School administrators</option>
+            </select>
+          </Field>
+        </section>
+        {visible.length === 0 ? (
+          <div className="rounded-panel border border-line">
+            <EmptyState title="No one matches" icon={Users}>
+              Try a different email or role.
+            </EmptyState>
+          </div>
+        ) : (
+        <div className={tableWrapClass}>
+          <table className={tableClass}>
+            <thead className={theadClass}>
               <tr>
-                <th scope="col" className="px-4 py-2.5 font-normal">Email</th>
-                <th scope="col" className="px-4 py-2.5 font-normal">Role</th>
-                <th scope="col" className="hidden px-4 py-2.5 font-normal md:table-cell">Sees alerts from</th>
-                <th scope="col" className="hidden px-4 py-2.5 font-normal sm:table-cell">Status</th>
-                <th scope="col" className="px-4 py-2.5 font-normal"><span className="sr-only">Actions</span></th>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col" className="hidden md:table-cell">Sees alerts from</th>
+                <th scope="col" className="hidden sm:table-cell">Status</th>
+                <th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
-              {sorted.map((user) => {
+            <tbody className={tbodyClass}>
+              {shown.map((user) => {
                 const isMe = currentUser?.id === user.id;
                 const actions = actionsFor(user);
                 return (
@@ -306,6 +362,9 @@ export default function PeoplePage() {
             </tbody>
           </table>
         </div>
+        )}
+        <Pagination page={currentPage} pageSize={PEOPLE_PAGE_SIZE} total={visible.length} onPage={setPage} />
+        </>
       )}
 
       {showCreate && (

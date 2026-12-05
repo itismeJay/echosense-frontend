@@ -1,3 +1,4 @@
+import { plainLabel } from "./labels.ts";
 import type { AlertLanguage, AlertSeverity } from "./types";
 
 export function formatConfidence(n: number): string {
@@ -79,17 +80,21 @@ export function formatTimestamp(
   const parsed = parseDateInput(value, "formatTimestamp", context);
   if (!parsed.date) return parsed.fallback;
 
-  const time = new Intl.DateTimeFormat("en-US", {
+  return formatDateTime(parsed.date);
+}
+
+/** "Dec 5, 2026, 10:42 AM": the one date-and-time format on screen. */
+export function formatDateTime(value: DateInput): string {
+  const parsed = parseDateInput(value, "formatDateTime");
+  if (!parsed.date) return parsed.fallback;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
   }).format(parsed.date);
-  const dateStr = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(parsed.date);
-  return `${time} — ${dateStr}`;
 }
 
 export function formatTime(value: DateInput): string {
@@ -147,23 +152,17 @@ export function severityColor(s: AlertSeverity): string {
   return "bg-surface text-muted border-line";
 }
 
-/** "8:15 AM" today, "Yesterday, 8:15 AM", else "Mon, Oct 26, 8:15 AM". */
+/** "Today, 8:15 AM", "Yesterday, 8:15 AM", else "Oct 26, 2026, 8:15 AM". */
 export function formatWhen(value: DateInput, now: Date = new Date()): string {
   const parsed = parseDateInput(value, "formatWhen");
   if (!parsed.date) return parsed.fallback;
   const time = formatTime(parsed.date);
   const day = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-  if (day(parsed.date) === day(now)) return time;
+  if (day(parsed.date) === day(now)) return `Today, ${time}`;
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (day(parsed.date) === day(yesterday)) return `Yesterday, ${time}`;
-  const date = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...(parsed.date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  }).format(parsed.date);
-  return `${date}, ${time}`;
+  return formatDateTime(parsed.date);
 }
 
 export function capitalize(s: string): string {
@@ -213,7 +212,7 @@ export function durationGateLabel(gate?: string | null): string {
     case "repeated": return "Repeated phrase";
     case "medium":   return "Multiple terms";
     case "soft":     return "Possible pattern";
-    default:         return gate ?? "—";
+    default:         return plainLabel(gate);
   }
 }
 

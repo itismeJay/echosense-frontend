@@ -5,12 +5,8 @@ import NotificationSettings from "@/components/NotificationSettings";
 import { ButtonLink, Detail, Page, PageHeader, Panel, Skeleton } from "@/components/ui";
 import { isSuperAdmin } from "@/lib/access";
 import { useCurrentUser } from "@/lib/auth";
+import { roleLabel } from "@/lib/labels";
 
-const ROLE_LABELS = {
-  admin: "School administrator",
-  staff: "Teacher",
-  counselor: "Guidance counselor",
-} as const;
 
 export default function ProfilePage() {
   const user = useCurrentUser();
@@ -29,7 +25,7 @@ export default function ProfilePage() {
           ) : (
             <dl className="grid gap-4 sm:grid-cols-2">
               <Detail label="Email">{user.email}</Detail>
-              <Detail label="Role">{isSuperAdmin(user) ? "Platform administrator" : ROLE_LABELS[user.role]}</Detail>
+              <Detail label="Role">{isSuperAdmin(user) ? "Platform administrator" : roleLabel(user.role)}</Detail>
             </dl>
           )}
         </Panel>
