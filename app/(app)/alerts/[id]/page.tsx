@@ -89,7 +89,7 @@ export default function AlertDetailPage() {
     };
   }, [loadAlert]);
 
-  const [asking, setAsking] = useState<"reviewed" | null>(null);
+  const [asking, setAsking] = useState<"resolved" | null>(null);
 
   const changeStatus = async (
     status: "active" | "reviewed" | "resolved",
@@ -244,7 +244,7 @@ export default function AlertDetailPage() {
 
         <div className="mt-4 flex flex-wrap gap-2">
           {alert.status === "active" || alert.status === "unknown" ? (
-            <Button variant="primary" icon={Check} pending={pending} onClick={() => setAsking("reviewed")}>
+            <Button variant="primary" icon={Check} pending={pending} onClick={() => setAsking("resolved")}>
               Mark handled
             </Button>
           ) : (

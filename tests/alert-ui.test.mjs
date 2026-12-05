@@ -40,7 +40,7 @@ test("inbox rows show severity, classroom, words and time, link to detail, and r
   assert.match(source, /href=\{`\/alerts\/\$\{alert\.id\}`\}/);
   assert.match(source, /Test alert, not a real incident/);
   assert.match(source, /Mark handled/);
-  assert.match(source, /setStatus\(alert, "reviewed"\)/);
+  assert.match(source, /setStatus\(alert, "resolved"\)/);
   // Rows quote a short transcript snippet (with matched terms), never the full transcript.
   assert.match(source, /transcriptSnippet\(alert\)/);
   assert.doesNotMatch(source, /storedTranscript|transcribed_text|exactTranscript/);

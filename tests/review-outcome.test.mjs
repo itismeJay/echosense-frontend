@@ -36,7 +36,7 @@ test("review sends outcome and trimmed note, and the UI asks before marking", as
   assert.match(api, /outcome: review\.outcome/);
   assert.match(api, /note\?\.trim\(\)/);
   const page = await readSource("app/(app)/alerts/[id]/page.tsx");
-  assert.match(page, /setAsking\("reviewed"\)/);
+  assert.match(page, /setAsking\("resolved"\)/);
   assert.match(page, /<ReviewOutcomeDialog/);
   const inbox = await readSource("components/AlertInbox.tsx");
   assert.match(inbox, /outcome=\{alert\.review_outcome\}/);

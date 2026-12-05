@@ -166,7 +166,7 @@ export default function AlertInbox({ alerts, mode, label, showSchool = false }: 
 
   const review = async (alert: Alert) => {
     if (mode === "review") setLeaving((current) => new Set(current).add(alert.id));
-    const updated = await setStatus(alert, "reviewed");
+    const updated = await setStatus(alert, "resolved");
     if (!updated) {
       setLeaving((current) => {
         const next = new Set(current);
