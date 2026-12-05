@@ -33,7 +33,7 @@ export default function WaveformDisplay({ snapshot, emotion }: WaveformDisplayPr
   const viewW = BARS * SLOT;
 
   return (
-    <div className="bg-bg border border-white/60 rounded-control p-3">
+    <div className="bg-bg border border-line rounded-control p-3">
       <svg
         width="100%"
         height={VIEW_H}

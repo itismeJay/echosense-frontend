@@ -213,7 +213,7 @@ export default function SystemLogsPage() {
               <button
                 type="button"
                 onClick={() => void loadLogs()}
-                className="mt-4 min-h-11 rounded-control bg-danger px-4 py-2 text-sm font-semibold text-white focus-visible:ring-offset-2"
+                className="mt-4 min-h-11 rounded-control bg-danger px-4 py-2 text-sm font-semibold text-danger-ink focus-visible:ring-offset-2"
               >
                 Retry
               </button>

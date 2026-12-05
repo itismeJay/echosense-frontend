@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Next.js 16.2.3** with the **App Router** (`app/` directory). React 19.2.4. TypeScript strict mode. Tailwind CSS v4 via `@tailwindcss/postcss` (no `tailwind.config.*` — configuration lives in `app/globals.css`).
 - `npm test` runs `node --test` over `tests/*.test.mjs` (type-stripped TS; runtime imports between lib modules need an explicit `.ts` extension).
 - Path alias `@/*` resolves to the repo root (see `tsconfig.json`), so imports like `@/lib/...` and `@/components/...` work from anywhere.
-- `app/layout.tsx` is the root layout (ThemeProvider, ToasterClient, IBM Plex Sans). Global styles and design tokens live in `app/globals.css`.
+- `app/layout.tsx` is the root layout (theme pre-paint script, Providers, ToasterClient, IBM Plex Sans). Global styles and design tokens live in `app/globals.css`.
 
 ## Critical: this is Next.js 16, not the version in your training data
 
@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```
 app/
-  layout.tsx            — root layout: ThemeProvider + ToasterClient, IBM Plex Sans
+  layout.tsx            — root layout: theme script + Providers + ToasterClient, IBM Plex Sans
   page.tsx              — public landing page (/)
   login/page.tsx        — /login, public
   change-password/      — /change-password (outside (app): no alert polling while forced)
@@ -93,7 +93,8 @@ view (super admin with no entered school = platform). Alerts carry `outside_scho
   `shadow-pop`, for menus and dialogs only.
 - Type: IBM Plex Sans; scale `text-display`, `text-title`, `text-body-lg`, `text-body`, `text-small`,
   `text-figure`; add `num` for tabular numbers. Sentence case, no all-caps labels.
-- Severity is always a word plus color (High red, Medium amber, Low blue). Green is never severity.
+- Severity is always a word plus color (High red, Medium amber, Low green; room levels Action needed red, Watch amber, Normal green).
+- Theme: Light / Dark / System (default System), `lib/theme.ts` + `lib/theme-provider.tsx` (`useTheme`). Saved per user in localStorage (`echosense.theme.user.<id>`, plus `.device` for the login page); `THEME_INIT_SCRIPT` in the root `<head>` applies it before first paint. Switch: top bar, account menu > Appearance, Settings > Appearance.
 - Shared primitives: `components/ui` (Button, Page, PageHeader, Panel, TabLinks, EmptyState, ErrorState,
   Field, Menu) and `components/ui/status.tsx` (SeverityTag, SeverityStripe, ReviewState, DeviceStatus).
 - Motion only in response to actions (`animate-pop-in`, `animate-row-out`); reduced motion is respected.

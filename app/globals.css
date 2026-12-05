@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Class-based dark mode for next-themes */
+/* Class-based dark mode, set by lib/theme.ts before first paint */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ── Design tokens ───────────────────────────────────────────────────
@@ -25,10 +25,12 @@
   --sev-high-bg: #fef3f2;
   --sev-medium: #8f4a00;
   --sev-medium-bg: #fff6e5;
-  --sev-low: #1d5fbf;
-  --sev-low-bg: #eef4ff;
+  --sev-low: #146c43;
+  --sev-low-bg: #ecfdf3;
   --danger: #b42318;
   --danger-bg: #fef3f2;
+  --danger-ink: #ffffff;
+  --overlay: rgb(22 26 22 / 0.5);
   --ok: #1a7f52;
   --ok-bg: #ecfdf3;
   /* Single-series data marks: neutral, so green stays for actions. */
@@ -56,10 +58,12 @@
   --sev-high-bg: #2a1210;
   --sev-medium: #f5b547;
   --sev-medium-bg: #2a1f0a;
-  --sev-low: #7db4ff;
-  --sev-low-bg: #0f1c30;
+  --sev-low: #5cdba2;
+  --sev-low-bg: #0c2419;
   --danger: #ff8b80;
   --danger-bg: #2a1210;
+  --danger-ink: #1a0705;
+  --overlay: rgb(0 0 0 / 0.7);
   --ok: #5cdba2;
   --ok-bg: #0c2419;
   --chart: #c9cfca;
@@ -90,6 +94,8 @@
   --color-sev-low-bg: var(--sev-low-bg);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-danger-ink: var(--danger-ink);
+  --color-overlay: var(--overlay);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
   --color-chart: var(--chart);

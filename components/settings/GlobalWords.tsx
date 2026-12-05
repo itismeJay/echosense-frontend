@@ -340,7 +340,7 @@ export default function GlobalWords() {
             <button
               type="button"
               onClick={reload}
-              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-control bg-danger px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-control bg-danger px-4 py-2.5 text-sm font-semibold text-danger-ink hover:opacity-90"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Retry
@@ -448,7 +448,7 @@ export default function GlobalWords() {
               onClick={() => void handleDelete()}
               disabled={deleting}
               aria-busy={deleting}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-danger px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-danger px-4 py-2.5 text-sm font-semibold text-danger-ink hover:opacity-90 disabled:opacity-60"
             >
               {deleting && (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

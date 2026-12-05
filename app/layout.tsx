@@ -3,6 +3,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import ToasterClient from "@/components/ToasterClient";
 import { Providers } from "@/lib/theme-provider";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 // Loaded as the variable font: listing static weights makes the Turbopack production
 // build fail to resolve the font files (next 16.2.3). 400/500/600 are all covered.
@@ -31,6 +32,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Applies the saved Light/Dark/System choice before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className={`${plexSans.variable} min-h-screen`}>
         <Providers>
           {children}

@@ -222,7 +222,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={onMobileClose} aria-hidden="true" />
+          <div className="absolute inset-0 bg-overlay" onClick={onMobileClose} aria-hidden="true" />
           <div
             ref={drawerRef}
             role="dialog"

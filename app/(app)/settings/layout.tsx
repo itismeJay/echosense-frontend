@@ -12,6 +12,12 @@ const SCHOOL_TABS = [
   { href: "/settings/hours", label: "School hours" },
   { href: "/settings/sensitivity", label: "Sensitivity" },
   { href: "/settings/words", label: "Monitored words" },
+  { href: "/settings/appearance", label: "Appearance" },
+];
+
+const PERSONAL_TABS = [
+  { href: "/settings", label: "Notifications" },
+  { href: "/settings/appearance", label: "Appearance" },
 ];
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +28,14 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const isAdmin = ["admin", "super_admin"].includes(accessRoleOf(user) ?? "");
 
   if (mode === "platform") {
+    if (pathname === "/settings/appearance") {
+      return (
+        <Page>
+          <PageHeader title="Appearance" description="Choose light or dark colors for EchoSense." />
+          {children}
+        </Page>
+      );
+    }
     const words = pathname === "/settings/words";
     return (
       <Page>
@@ -49,6 +63,11 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
               : "Choose which alerts notify your phone."
           }
         />
+        <TabLinks
+          label="Settings"
+          current={pathname === "/settings/appearance" ? "/settings/appearance" : "/settings"}
+          tabs={PERSONAL_TABS}
+        />
         {children}
       </Page>
     );
@@ -66,7 +85,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
         }
       />
       <TabLinks label="Settings" current={current} tabs={SCHOOL_TABS} />
-      {mode === "school" && children}
+      {(mode === "school" || pathname === "/settings/appearance") && children}
     </Page>
   );
 }

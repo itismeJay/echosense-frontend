@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { KeyRound, LogOut, Menu as MenuIcon, Moon, Sun, UserRound } from "lucide-react";
-import { useTheme } from "next-themes";
+import { KeyRound, LogOut, Menu as MenuIcon, Palette, UserRound } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 import Menu from "@/components/ui/Menu";
 import { logout, useCurrentUser } from "@/lib/auth";
 import { accessRoleOf } from "@/lib/access";
@@ -27,7 +27,6 @@ export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
   const role = accessRoleOf(user);
   const scope = useSchoolScope();
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
   const inSchool = role === "super_admin" && scope !== null;
 
   // On the green school banner, controls switch to the dark-green ink.
@@ -75,16 +74,7 @@ export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-        className={`flex min-h-11 min-w-11 items-center justify-center rounded-control ${control}`}
-        aria-label="Change color theme"
-        title="Change color theme"
-      >
-        <Sun className="hidden h-[18px] w-[18px] dark:block" aria-hidden="true" />
-        <Moon className="block h-[18px] w-[18px] dark:hidden" aria-hidden="true" />
-      </button>
+      <ThemeToggle className={`flex min-h-11 min-w-11 items-center justify-center rounded-control ${control}`} />
 
       {user && (
         <Menu
@@ -118,6 +108,12 @@ export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
               label: "Profile and notifications",
               href: "/profile",
               icon: <UserRound className="h-4 w-4 text-muted" aria-hidden="true" />,
+            },
+            {
+              kind: "link",
+              label: "Appearance",
+              href: "/settings/appearance",
+              icon: <Palette className="h-4 w-4 text-muted" aria-hidden="true" />,
             },
             {
               kind: "link",
