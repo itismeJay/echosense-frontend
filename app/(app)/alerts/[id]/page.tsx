@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Check, CheckCheck, FlaskConical, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, FlaskConical, RotateCcw } from "lucide-react";
 import AlertEvidence from "@/components/AlertEvidence";
 import ReviewOutcomeDialog from "@/components/ReviewOutcomeDialog";
 import LanguageBadge from "@/components/LanguageBadge";
@@ -89,7 +89,7 @@ export default function AlertDetailPage() {
     };
   }, [loadAlert]);
 
-  const [asking, setAsking] = useState<"reviewed" | "resolved" | null>(null);
+  const [asking, setAsking] = useState<"reviewed" | null>(null);
 
   const changeStatus = async (
     status: "active" | "reviewed" | "resolved",
@@ -178,7 +178,7 @@ export default function AlertDetailPage() {
       )}
 
       <div className="mt-4 empty:hidden">
-        <TakeActionBanner alert={alert} onHandled={setAlert} showLink={false} />
+        <TakeActionBanner alert={alert} onHandled={setAlert} showLink={false} showHandle={false} />
       </div>
 
       <header className="mt-4 border-b border-line pb-5">
@@ -244,25 +244,13 @@ export default function AlertDetailPage() {
 
         <div className="mt-4 flex flex-wrap gap-2">
           {alert.status === "active" || alert.status === "unknown" ? (
-            <>
-              <Button variant="primary" icon={Check} pending={pending} onClick={() => setAsking("reviewed")}>
-                Mark reviewed
-              </Button>
-              <Button icon={CheckCheck} disabled={pending} onClick={() => setAsking("resolved")}>
-                Mark resolved
-              </Button>
-            </>
+            <Button variant="primary" icon={Check} pending={pending} onClick={() => setAsking("reviewed")}>
+              Mark handled
+            </Button>
           ) : (
-            <>
-              {alert.status === "reviewed" && (
-                <Button variant="primary" icon={CheckCheck} pending={pending} onClick={() => setAsking("resolved")}>
-                  Mark resolved
-                </Button>
-              )}
-              <Button icon={RotateCcw} disabled={pending} onClick={() => void changeStatus("active")}>
-                Move back to Needs review
-              </Button>
-            </>
+            <Button icon={RotateCcw} disabled={pending} onClick={() => void changeStatus("active")}>
+              Move back to Needs review
+            </Button>
           )}
         </div>
         {alert.status !== "active" && alert.review_note && (
@@ -273,16 +261,17 @@ export default function AlertDetailPage() {
         )}
         {asking && (
           <ReviewOutcomeDialog
-            action={asking}
             initialOutcome={alert.review_outcome}
             pending={pending}
             onCancel={() => setAsking(null)}
             onSubmit={(outcome, note) => void changeStatus(asking, { outcome, note })}
           />
         )}
-        <div className="mt-4">
-          <Note>{SHORT_REVIEW_NOTICE}</Note>
-        </div>
+        {(alert.status === "active" || alert.status === "unknown") && (
+          <div className="mt-4">
+            <Note>{SHORT_REVIEW_NOTICE}</Note>
+          </div>
+        )}
       </header>
 
       {errorStatus !== null && (

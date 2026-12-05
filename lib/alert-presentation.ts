@@ -80,8 +80,7 @@ export function alertStatusLabel(): string {
 }
 
 export function reviewStatusLabel(alert: Alert): string {
-  if (alert.status === "resolved") return "Resolved";
-  if (alert.status === "reviewed") return "Reviewed";
+  if (alert.status === "resolved" || alert.status === "reviewed") return "Handled";
   if (alert.status === "active") return "Needs review";
   return "Review status unavailable";
 }
@@ -288,10 +287,79 @@ export function termCategoryEvidenceLabel(category: string): string {
   return TERM_CATEGORY_LABELS[category] ?? readableMachineKey(category);
 }
 
+const EVIDENCE_VALUE_LABELS: Record<string, string> = {
+  supporting_only: "Supporting sign only",
+  primary_trigger: "Main reason for the alert",
+  sent_before_ai_check: "Sent right away (threat)",
+  lowered_one_level: "lowered one level",
+  one_level_total: "raised the level by one step at most",
+};
+
+/** A stored evidence value in plain words: known machine values mapped, the rest de-snaked. */
+export function plainEvidenceValue(value: string): string {
+  const known = EVIDENCE_VALUE_LABELS[value.trim()];
+  if (known) return known;
+  if (value === "true") return "Yes";
+  if (value === "false") return "No";
+  return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(value) ? readableMachineKey(value) : value;
+}
+
+function sentenceCase(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
+/** "prefix:value" evidence from the device, in plain words ("Loud (12 dB above room noise)"). */
 export function supportingEvidenceLabel(evidence: string): string {
-  return (
-    SUPPORTING_EVIDENCE_LABELS[evidence] ?? readableMachineKey(evidence)
-  );
+  const known = SUPPORTING_EVIDENCE_LABELS[evidence];
+  if (known) return known;
+  const [key, ...rest] = evidence.split(":");
+  const value = rest.join(":").trim();
+  const yes = value === "true";
+  switch (key) {
+    case "action_needed":
+      return yes ? "Needs action" : "Does not need action";
+    case "action_needed_reason":
+      return value ? `Why it needs action: ${value}` : "Needs action";
+    case "needs_review":
+      return yes ? "Uncertain, needs checking" : "Clear detection";
+    case "semantic_pending":
+      return plainEvidenceValue(value);
+    case "loudness": {
+      const [level, floor] = rest;
+      const db = floor?.match(/^(-?\d+(?:\.\d+)?)db_above_floor$/i)?.[1];
+      const label = sentenceCase(readableMachineKey(level ?? "loud").toLowerCase());
+      return db ? `${label} (${Math.round(Number(db))} dB above room noise)` : label;
+    }
+    case "semantic_label":
+      return `Meaning check: ${readableMachineKey(value).toLowerCase()}`;
+    case "semantic_confidence": {
+      const n = Number(value);
+      return Number.isFinite(n) ? `Meaning check confidence: ${Math.round(n * 100)}%` : "Meaning check confidence recorded";
+    }
+    case "semantic_targeted":
+      return yes ? "Aimed at someone" : "Not aimed at anyone";
+    case "semantic_banter":
+      return yes ? "Sounded like joking" : "Did not sound like joking";
+    case "semantic_repeated":
+      return yes ? "Said more than once" : "Said once";
+    case "semantic_reason":
+      return `Meaning check: ${value}`;
+    case "semantic_model":
+      return "Meaning check ran on the device";
+    case "semantic_fallback":
+      return "Meaning check unavailable, the word list was used";
+    case "media_playing":
+      return `Video or music was playing, ${plainEvidenceValue(value)}`;
+    case "loudness_capped":
+      return `Loudness ${plainEvidenceValue(value)}`;
+    case "yamnet": {
+      const [label, score] = rest;
+      const pct = Number(score);
+      return `Sound type: ${label ?? "unknown"}${Number.isFinite(pct) ? ` (${Math.round(pct * 100)}%)` : ""}`;
+    }
+    default:
+      return rest.length > 0 ? `${readableMachineKey(key)}: ${plainEvidenceValue(value)}` : readableMachineKey(evidence);
+  }
 }
 
 export function localDateKey(value: Date): string {
@@ -377,8 +445,9 @@ export function transcriptSnippet(alert: Alert, maxLength = 80): string | null {
 }
 
 const REASON_CATEGORIES: Array<[RegExp, string]> = [
-  [/self[_-]?harm/, "Words telling someone to hurt themselves"],
-  [/threat|violen/, "Possible threat"],
+  // "threat_or_self_harm_term" names both: it reads as a threat unless a pure self-harm key is present.
+  [/^(?!.*threat).*self[_-]?harm/, "Words about hurting oneself"],
+  [/threat|violen/, "Threat to hurt someone"],
   [/body|appearance/, "Comment about someone's looks"],
   [/academic/, "Put-down about someone's schoolwork"],
   [/taunt|insult|slur|curse|profan|shaming/, "Insult"],

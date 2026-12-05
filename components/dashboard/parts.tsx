@@ -67,10 +67,13 @@ export function TakeActionBanner({
   alert,
   onHandled,
   showLink = true,
+  showHandle = true,
 }: {
   alert: Alert;
   onHandled?: (updated: Alert) => void;
   showLink?: boolean;
+  /** Off on the alert page, which has its own Mark handled button. */
+  showHandle?: boolean;
 }) {
   const { setStatus, pendingId } = useReviewAlert();
   if (!showActionBanner(alert)) return null;
@@ -93,9 +96,11 @@ export function TakeActionBanner({
             Open
           </Link>
         )}
-        <Button variant="primary" pending={pendingId === alert.id} onClick={() => void handle()}>
-          Mark handled
-        </Button>
+        {showHandle && (
+          <Button variant="primary" pending={pendingId === alert.id} onClick={() => void handle()}>
+            Mark handled
+          </Button>
+        )}
       </div>
     </div>
   );

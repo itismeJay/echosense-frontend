@@ -82,6 +82,18 @@ export interface ReviewResults {
   false_alert_rate: number | null;
 }
 
+/** "Classroom 2, Nov 30 – Dec 6, 2026": scope capitalised, en dash between the dates. */
+export function reportHeading(report: Pick<ReportSummary, "scope_label" | "date_range_label">): string {
+  const scope = report.scope_label.trim();
+  const range = report.date_range_label.replace(/\s*-\s*/g, (dash) => (/\s/.test(dash) ? " – " : "–"));
+  return `${scope.charAt(0).toUpperCase()}${scope.slice(1)}, ${range}`;
+}
+
+/** "7 HIGH, 3 MEDIUM, 2 LOW" -> "7 High, 3 Medium, 2 Low". */
+export function reportSummaryText(line: string): string {
+  return line.replace(/\b(HIGH|MEDIUM|LOW)\b/g, (word) => word.charAt(0) + word.slice(1).toLowerCase());
+}
+
 /** "False alert rate: 12%", or a plain note when nothing was reviewed yet. */
 export function falseAlertRateText(rate: number | null | undefined): string {
   if (rate == null || !Number.isFinite(rate)) return "Not enough reviews yet";

@@ -153,6 +153,23 @@ export function actionBannerText(
   return `Take action: ${reason} — ${room}, ${formatManilaDateTime(alert.created_at)}`;
 }
 
+/**
+ * Rooms with `action_needed` replaced by their count of OPEN action-needed alerts (the same
+ * alerts the Needs action list shows), so cards, room status and totals match that list.
+ */
+export function withOpenActionCounts<T extends Pick<RoomRisk, "classroom_id" | "action_needed">>(
+  rooms: readonly T[],
+  openAlerts: ReadonlyArray<Pick<Alert, "classroom_id" | "action_needed" | "needs_review" | "status">>
+): T[] {
+  const counts = new Map<string, number>();
+  for (const alert of openAlerts) {
+    if (!showActionBanner(alert) || alert.classroom_id == null) continue;
+    const key = String(alert.classroom_id);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return rooms.map((room) => ({ ...room, action_needed: counts.get(String(room.classroom_id)) ?? 0 }));
+}
+
 // ── Acknowledged by ──
 
 export function roleLabel(role: string | null | undefined): string {

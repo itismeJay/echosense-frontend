@@ -5,7 +5,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, FlaskConical } from "lucide-react";
+import { AlertOctagon, Check, FlaskConical } from "lucide-react";
+import { showActionBanner } from "@/lib/dashboard";
 import type { Alert } from "@/lib/types";
 import {
   classroomLabel,
@@ -23,7 +24,7 @@ import { AcknowledgedBy } from "@/components/dashboard/parts";
 
 interface AlertInboxProps {
   alerts: Alert[];
-  /** "review" hides rows once reviewed; "all" keeps them and shows their status. */
+  /** "review" hides rows once handled; "all" keeps them and shows their status. */
   mode: "review" | "all";
   label: string;
   /** Shown as a quiet line under the device name in the row (super-admin/platform views). */
@@ -87,6 +88,12 @@ function AlertRow({
         </div>
 
         <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-1.5 md:col-span-1">
+          {showActionBanner(alert) && (
+            <span className="inline-flex items-center gap-1 rounded-tag bg-sev-high px-1.5 py-0.5 text-small font-semibold text-bg">
+              <AlertOctagon className="h-3.5 w-3.5" aria-hidden="true" />
+              Take action
+            </span>
+          )}
           {testAlert && (
             <span className="inline-flex items-center gap-1 rounded-tag border border-line-strong px-1.5 py-0.5 text-small font-medium text-ink">
               <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -121,11 +128,11 @@ function AlertRow({
               type="button"
               onClick={onReview}
               disabled={pending || leaving}
-              aria-label={`Mark reviewed: ${classroom}, ${formatWhen(alert.created_at)}`}
+              aria-label={`Mark handled: ${classroom}, ${formatWhen(alert.created_at)}`}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-line-strong bg-bg px-3 text-small font-medium text-ink hover:border-ink disabled:opacity-50"
             >
               <Check className="h-4 w-4" aria-hidden="true" />
-              {pending ? "Saving…" : "Mark reviewed"}
+              {pending ? "Saving…" : "Mark handled"}
             </button>
           ) : mode === "all" ? (
             <ReviewState status={alert.status} outcome={alert.review_outcome} />

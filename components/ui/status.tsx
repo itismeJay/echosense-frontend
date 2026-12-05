@@ -30,7 +30,7 @@ export function SeverityStripe({ severity }: { severity: AlertSeverity }) {
 
 export function ReviewState({ status, outcome }: { status: AlertStatus; outcome?: ReviewOutcome | null }) {
   const label =
-    status === "active" ? "Needs review" : status === "reviewed" ? "Reviewed" : status === "resolved" ? "Resolved" : "Status unavailable";
+    status === "active" ? "Needs review" : status === "reviewed" || status === "resolved" ? "Handled" : "Status unavailable";
   const outcomeLabel = status === "active" ? null : reviewOutcomeLabel(outcome);
   return (
     <span className={`text-small ${status === "active" ? "font-medium text-ink" : "text-muted"}`}>

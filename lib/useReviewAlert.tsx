@@ -10,8 +10,8 @@ import type { ReviewOutcome } from "./review-outcome";
 type ReviewStatus = "active" | "reviewed" | "resolved";
 
 const DONE_MESSAGE: Record<ReviewStatus, string> = {
-  reviewed: "Marked reviewed",
-  resolved: "Marked resolved",
+  reviewed: "Marked as handled",
+  resolved: "Marked as handled",
   active: "Moved back to Needs review",
 };
 

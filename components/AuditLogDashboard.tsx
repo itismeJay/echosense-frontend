@@ -24,6 +24,7 @@ import {
   auditFiltersFromSearchParams,
   auditFiltersToSearchParams,
   DEFAULT_AUDIT_FILTERS,
+  auditItemName,
   formatAuditAction,
   formatAuditRole,
   sanitizeAuditMetadata,
@@ -700,9 +701,9 @@ export default function AuditLogDashboard() {
                       </td>
                       <td className="break-words px-3 py-2.5 text-ink">
                         {plainLabel(log.affected_item_type)}
-                        {log.affected_item_name ? (
+                        {auditItemName(plainLabel(log.affected_item_type), log.affected_item_name) ? (
                           <span className="block text-muted">
-                            {log.affected_item_name}
+                            {auditItemName(plainLabel(log.affected_item_type), log.affected_item_name)}
                           </span>
                         ) : null}
                       </td>

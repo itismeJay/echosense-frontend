@@ -1,3 +1,4 @@
+import { plainEvidenceValue } from "@/lib/alert-presentation";
 import type { EvidenceObject, EvidenceValue } from "@/lib/types";
 
 export function readableEvidenceLabel(value: string): string {
@@ -8,9 +9,8 @@ export function readableEvidenceLabel(value: string): string {
 function EvidenceValueView({ value }: { value: EvidenceValue }) {
   if (value === null) return <span>Not recorded</span>;
   if (typeof value === "boolean") return <span>{value ? "Yes" : "No"}</span>;
-  if (typeof value === "number" || typeof value === "string") {
-    return <span className="break-words">{String(value)}</span>;
-  }
+  if (typeof value === "string") return <span className="break-words">{plainEvidenceValue(value)}</span>;
+  if (typeof value === "number") return <span className="break-words">{String(value)}</span>;
   if (Array.isArray(value)) {
     if (value.length === 0) return <span>No recorded items</span>;
     return (

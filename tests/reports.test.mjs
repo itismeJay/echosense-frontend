@@ -83,3 +83,10 @@ test("false alert rate: percent, or not enough reviews", () => {
   assert.equal(falseAlertRateText(0), "False alert rate: 0%");
   assert.equal(falseAlertRateText(null), "Not enough reviews yet");
 });
+
+test("report heading and summary read in plain words", async () => {
+  const { reportHeading, reportSummaryText } = await import("../lib/reports.ts");
+  assert.equal(reportHeading({ scope_label: "classroom 2", date_range_label: "Nov 30 - Dec 6, 2026" }), "Classroom 2, Nov 30 – Dec 6, 2026");
+  assert.equal(reportHeading({ scope_label: "Whole school", date_range_label: "Nov 1-30, 2026" }), "Whole school, Nov 1–30, 2026");
+  assert.equal(reportSummaryText("7 HIGH, 3 MEDIUM, 2 LOW"), "7 High, 3 Medium, 2 Low");
+});

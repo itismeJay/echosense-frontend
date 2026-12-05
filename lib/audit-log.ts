@@ -153,22 +153,55 @@ export const DEFAULT_AUDIT_FILTERS: AuditLogFilters = {
   sort_order: "desc",
 };
 
+// Every action in one tense (past), so the log reads the same way throughout.
 const ACTION_LABELS: Record<string, string> = {
   LOGIN: "Signed in",
-  LOGIN_FAILED: "Sign-in failed",
+  LOGIN_FAILED: "Failed to sign in",
   LOGOUT: "Signed out",
   CREATE_USER: "Added a person",
   UPDATE_USER: "Updated a person",
   DELETE_USER: "Removed a person",
   RESET_PASSWORD: "Reset a password",
   CHANGE_PASSWORD: "Changed password",
+  CHANGE_PASSWORD_FAILED: "Failed to change password",
   ASSIGN_TEACHER_CLASSROOMS: "Changed a teacher's rooms",
   CHANGE_USER_ROLE: "Changed a role",
   ADD_MONITORED_TERM: "Added a monitored word",
   UPDATE_MONITORED_TERM: "Updated a monitored word",
   DELETE_MONITORED_TERM: "Deleted a monitored word",
   UPDATE_SETTINGS: "Updated settings",
-  GENERATE_REPORT: "Made a report",
+  UPDATE_SCHOOL_SETTINGS: "Updated school settings",
+  GENERATE_REPORT: "Generated a report",
+  TRIGGER_OTA_PUSH: "Sent a software update",
+  EXPORT_AUDIT_LOGS: "Downloaded the activity log",
+  REGISTER_EDGE_DEVICE: "Added a device",
+  UPDATE_EDGE_DEVICE: "Updated a device",
+  ASSIGN_EDGE_DEVICE: "Assigned a device",
+  UNASSIGN_EDGE_DEVICE: "Unassigned a device",
+  ENABLE_EDGE_DEVICE: "Turned on a device",
+  DISABLE_EDGE_DEVICE: "Turned off a device",
+  ROTATE_EDGE_DEVICE_KEY: "Changed a device key",
+  PROVISION_EDGE_DEVICE: "Prepared a device",
+  CLAIM_EDGE_DEVICE: "Set up a device",
+  ACTIVATE_EDGE_DEVICE: "Activated a device",
+  MOVE_EDGE_DEVICE: "Moved a device",
+  REMOVE_EDGE_DEVICE: "Removed a device",
+  RESET_EDGE_DEVICE: "Reset a device",
+  ADD_WIFI_NETWORK: "Added a Wi-Fi network",
+  UPDATE_WIFI_NETWORK: "Updated a Wi-Fi network",
+  REMOVE_WIFI_NETWORK: "Removed a Wi-Fi network",
+  CONNECT_WIFI_NETWORK: "Connected to Wi-Fi",
+  SCAN_WIFI_NETWORKS: "Scanned for Wi-Fi",
+  CREATE_CLASSROOM: "Added a classroom",
+  UPDATE_CLASSROOM: "Updated a classroom",
+  CREATE_SCHOOL: "Added a school",
+  UPDATE_SCHOOL: "Updated a school",
+  REVIEW_ALERT: "Handled an alert",
+  ADD_SCHOOL_TERM: "Added a school word",
+  DELETE_SCHOOL_TERM: "Deleted a school word",
+  DISABLE_GLOBAL_TERM: "Turned off a word",
+  ENABLE_GLOBAL_TERM: "Turned on a word",
+  PERMISSION_DENIED: "Was denied access",
 };
 
 const SENSITIVE_METADATA_KEY =
@@ -179,6 +212,14 @@ export function formatAuditAction(action: string): string {
   if (ACTION_LABELS[normalized]) return ACTION_LABELS[normalized];
 
   return humanize(normalized);
+}
+
+/** The affected item's name, or null when it only repeats the item type ("School settings"). */
+export function auditItemName(typeLabel: string, name: string | null | undefined): string | null {
+  const trimmed = name?.trim();
+  if (!trimmed) return null;
+  const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return norm(trimmed) === norm(typeLabel) ? null : trimmed;
 }
 
 export function formatAuditRole(role: string | null): string {

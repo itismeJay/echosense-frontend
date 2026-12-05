@@ -5,15 +5,13 @@ import AccessibleDialog from "@/components/AccessibleDialog";
 import { Button, Field, inputClass } from "@/components/ui";
 import { REVIEW_NOTE_MAX, REVIEW_OUTCOMES, type ReviewOutcome } from "@/lib/review-outcome";
 
-/** Asks what the reviewer concluded before an alert is marked reviewed or resolved. */
+/** Asks what the reviewer concluded before an alert is marked handled. */
 export default function ReviewOutcomeDialog({
-  action,
   initialOutcome,
   pending,
   onCancel,
   onSubmit,
 }: {
-  action: "reviewed" | "resolved";
   initialOutcome?: ReviewOutcome | null;
   pending: boolean;
   onCancel: () => void;
@@ -22,7 +20,6 @@ export default function ReviewOutcomeDialog({
   const [outcome, setOutcome] = useState<ReviewOutcome | null>(initialOutcome ?? null);
   const [note, setNote] = useState("");
   const noteId = useId();
-  const verb = action === "reviewed" ? "Mark reviewed" : "Mark resolved";
 
   return (
     <AccessibleDialog title="What happened?" description="Choose the outcome. It is saved with the alert." onClose={onCancel} closeDisabled={pending}>
@@ -69,7 +66,7 @@ export default function ReviewOutcomeDialog({
             Cancel
           </Button>
           <Button type="submit" variant="primary" pending={pending} disabled={!outcome}>
-            {verb}
+            Mark handled
           </Button>
         </div>
         {!outcome && <p className="mt-2 text-right text-small text-muted">Choose an outcome to continue.</p>}

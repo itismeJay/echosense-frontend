@@ -195,3 +195,15 @@ test("school dashboard: whole-school header, ranked room cards linking to the ro
   assert.match(roomView, /\(viewing as \$\{viewer\}\)/);
   assert.equal(roleLabel("counselor").toLowerCase(), "counselor");
 });
+
+test("room action counts are the open action-needed alerts only", async () => {
+  const { withOpenActionCounts } = await import("../lib/dashboard.ts");
+  const rooms = [{ classroom_id: "a", action_needed: 5 }, { classroom_id: "b", action_needed: 2 }];
+  const open = { action_needed: true, needs_review: false, status: "active" };
+  const counted = withOpenActionCounts(rooms, [
+    { ...open, classroom_id: "a" },
+    { ...open, classroom_id: "a" },
+    { ...open, classroom_id: "a", status: "resolved" },
+  ]);
+  assert.deepEqual(counted.map((r) => r.action_needed), [2, 0]);
+});

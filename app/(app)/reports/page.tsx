@@ -29,6 +29,8 @@ import {
   type PeriodInput,
   type ReportFormat,
   type ReportSummary,
+  reportHeading,
+  reportSummaryText,
 } from "@/lib/reports";
 
 export default function ReportsPage() {
@@ -236,14 +238,9 @@ function ReportPreview({
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-panel border border-line bg-bg p-4 sm:p-5">
         <div className="min-w-0">
           <h2 id="report-title" className="text-title font-semibold text-ink">
-            {report.title}
+            {reportHeading(report)}
           </h2>
-          <p className="mt-1 text-body text-muted">
-            {report.scope_label} · {report.date_range_label}
-          </p>
-          <p className="num mt-3 text-body-lg font-semibold text-ink">
-            {report.scope_label} as of {report.date_range_label}: {report.summary_line}
-          </p>
+          <p className="num mt-3 text-body-lg font-semibold text-ink">{reportSummaryText(report.summary_line)}</p>
           {report.generated_at && (
             <p className="mt-1 text-small text-muted">Generated {formatGenerated(report.generated_at)} (Philippine time)</p>
           )}

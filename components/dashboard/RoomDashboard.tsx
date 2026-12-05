@@ -15,7 +15,9 @@ import {
   rangeQuery,
   showActionBanner,
   sumLevelTotals,
+  withOpenActionCounts,
   type DateRange,
+  type RoomRisk,
 } from "@/lib/dashboard";
 import type { Alert } from "@/lib/types";
 import { LevelTotals, RiskBadge, TakeActionBanner, TopWords } from "./parts";
@@ -69,7 +71,12 @@ export function useNeedsAction(key: string, classroomId?: string) {
   const onHandled = (updated: Alert) => {
     if (!showActionBanner(updated)) setHandled((current) => new Set(current).add(updated.id));
   };
-  return { alerts, onHandled };
+  return { alerts, onHandled, loaded: load.data != null };
+}
+
+/** Rooms counted against the open Needs action list once it has loaded. */
+export function openActionRooms<T extends RoomRisk>(rooms: readonly T[], needsAction: { alerts: Alert[]; loaded: boolean }): T[] {
+  return needsAction.loaded ? withOpenActionCounts(rooms, needsAction.alerts) : [...rooms];
 }
 
 export default function RoomDashboard({ classroomId, range }: { classroomId: string; range: DateRange }) {
@@ -81,7 +88,7 @@ export default function RoomDashboard({ classroomId, range }: { classroomId: str
   );
   const words = useLoad(`words:${query}`, () => getTopWords(query));
 
-  const room = risk.data?.rooms.find((r) => r.classroom_id === classroomId) ?? null;
+  const room = openActionRooms(risk.data?.rooms ?? [], needsAction).find((r) => r.classroom_id === classroomId) ?? null;
   const totals = room ? sumLevelTotals([room]) : null;
 
   if (risk.errorStatus === 403 || risk.errorStatus === 404) {

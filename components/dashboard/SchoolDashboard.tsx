@@ -12,7 +12,7 @@ import { useAlerts } from "@/lib/AlertsProvider";
 import { useCurrentUser } from "@/lib/auth";
 import { rangeFor, rangeQuery, rankRooms, sumLevelTotals, warningText, type DateRange, type RoomRisk } from "@/lib/dashboard";
 import { useSchoolScope } from "@/lib/school-scope";
-import { NO_ALERTS_IN_PERIOD, NeedsActionList, SectionError, useNeedsAction } from "./RoomDashboard";
+import { NO_ALERTS_IN_PERIOD, NeedsActionList, SectionError, openActionRooms, useNeedsAction } from "./RoomDashboard";
 import { DashboardHeader } from "./TeacherDashboard";
 import { DevicesOnline, LevelTotals, RiskBadge, TopWords } from "./parts";
 import { useLoad } from "./useLoad";
@@ -66,7 +66,7 @@ export default function SchoolDashboard() {
   const warnings = useLoad(isAdmin ? "warnings" : null, () => getNotificationWarnings());
   const needsAction = useNeedsAction("school-action");
 
-  const rooms = rankRooms(risk.data?.rooms ?? []);
+  const rooms = rankRooms(openActionRooms(risk.data?.rooms ?? [], needsAction));
   const totals = risk.data ? sumLevelTotals(rooms) : null;
 
   return (

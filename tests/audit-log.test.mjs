@@ -120,7 +120,7 @@ test("invalid and missing timestamps never throw", () => {
 });
 
 test("formats stable action values without changing filter values", () => {
-  assert.equal(formatAuditAction("LOGIN_FAILED"), "Sign-in failed");
+  assert.equal(formatAuditAction("LOGIN_FAILED"), "Failed to sign in");
   assert.equal(formatAuditAction("CREATE_USER"), "Added a person");
   assert.equal(
     formatAuditAction("Updated System Settings"),
@@ -199,4 +199,12 @@ test("preserves all shareable audit filters in the URL", () => {
   assert.equal(restored.page, 2);
   assert.equal(restored.done_by_role, "admin");
   assert.equal(restored.result, "FAILURE");
+});
+
+test("activity log uses one tense and drops names that repeat the item", async () => {
+  const { auditItemName, formatAuditAction } = await import("../lib/audit-log.ts");
+  assert.equal(formatAuditAction("UPDATE_SCHOOL_SETTINGS"), "Updated school settings");
+  assert.equal(formatAuditAction("GENERATE_REPORT"), "Generated a report");
+  assert.equal(auditItemName("School settings", "School settings"), null);
+  assert.equal(auditItemName("Classroom", "Room 4"), "Room 4");
 });

@@ -39,7 +39,7 @@ test("inbox rows show severity, classroom, words and time, link to detail, and r
   assert.match(source, /formatWhen\(alert\.created_at\)/);
   assert.match(source, /href=\{`\/alerts\/\$\{alert\.id\}`\}/);
   assert.match(source, /Test alert, not a real incident/);
-  assert.match(source, /Mark reviewed/);
+  assert.match(source, /Mark handled/);
   assert.match(source, /setStatus\(alert, "reviewed"\)/);
   // Rows quote a short transcript snippet (with matched terms), never the full transcript.
   assert.match(source, /transcriptSnippet\(alert\)/);
@@ -61,8 +61,8 @@ test("alert detail includes review actions, exact transcript and evidence metada
     readSource("components/AlertEvidence.tsx"),
   ]);
 
-  assert.match(page, /Mark reviewed/);
-  assert.match(page, /Mark resolved/);
+  assert.match(page, /Mark handled/);
+  assert.doesNotMatch(page, /Mark reviewed|Mark resolved/);
   assert.match(page, /Move back to Needs review/);
   assert.match(page, /What was said/);
   assert.match(page, /What to do/);
