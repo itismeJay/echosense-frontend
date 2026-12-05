@@ -9,17 +9,31 @@ import {
   parseAlertResponse,
 } from "./alert-contract";
 import type { AlertListParseResult } from "./alert-contract";
+import type { NotificationWarning, RoomRiskResponse, TopWordsResponse } from "./dashboard";
 import { API_URL } from "./config";
+import type { ReviewOutcome } from "./review-outcome";
 import { buildApiHeaders } from "./api-headers";
 import {
+  dictionaryQueryParams,
   parseDictionaryEntry,
   parseDictionaryListResponse,
+  parseTotalCount,
 } from "./dictionary-contract";
 import {
   parseSystemSettings,
-  settingsToUpdatePayload,
-  systemSettingsToForm,
 } from "./settings";
+import {
+  parseGlobalTermForSchool,
+  parseSchoolSettings,
+  parseSchoolTerm,
+  parseSchoolTerms,
+  type GlobalTermForSchool,
+  type NewSchoolTermForm,
+  type SchoolSettings,
+  type SchoolSettingsUpdate,
+  type SchoolTerm,
+  type SchoolTerms,
+} from "./school-settings";
 import {
   parseClassroomListResponse,
   parseClassroomResponse,
@@ -27,6 +41,9 @@ import {
   parseEdgeDeviceListResponse,
   parseEdgeDeviceResponse,
 } from "./multi-room-contract";
+import { parseProvisionedBox, type ClaimCodes } from "./device-setup";
+import { parseMyNotificationSettings, type MyNotificationSettings } from "./notification-settings";
+import { reportExportPath, type ReportFormat, type ReportSummary } from "./reports";
 import type {
   Alert,
   AlertFilters,
@@ -44,6 +61,8 @@ import type {
   DeviceFilters,
   DeviceRegistrationResult,
   DeviceRotationResult,
+  DeviceStatusResponse,
+  SchoolSummaryCard,
   DeviceUpdateRequest,
   EdgeDevice,
   HeartbeatStatus,
@@ -51,12 +70,23 @@ import type {
   MonitoredTermLanguage,
   PiLog,
   Report,
-  Settings,
+  School,
   SystemLogsResponse,
   SystemSettings,
+  PasswordResetResult,
+  ProvisionedBox,
   User,
 } from "./types";
 import { parseValidJwtClaims } from "./auth-token";
+import { clearSessionCookies, handleForbiddenResponse } from "./session";
+import { parseSchool, parseSchoolList } from "./schools-contract";
+import { getSchoolScope, withSchoolScope } from "./school-scope";
+import type { NewUserPayload } from "./user-admin";
+import type { DeviceWifi, WifiCommand } from "./wifi-settings";
+import {
+  PASSWORD_CHANGE_MESSAGE,
+  SCHOOL_INACTIVE_MESSAGE,
+} from "./session-errors";
 
 const API_TIMEOUT_MS = 60_000;
 
@@ -120,7 +150,7 @@ function getToken(): string | undefined {
     .find(r => r.startsWith("echosense_token="))
     ?.split("=")[1];
   if (token && !parseValidJwtClaims(token)) {
-    document.cookie = "echosense_token=; path=/; max-age=0";
+    clearSessionCookies();
     return undefined;
   }
   return token;
@@ -134,6 +164,7 @@ function getRequestSignal(externalSignal?: AbortSignal | null): AbortSignal {
 }
 
 function getApiErrorMessage(status: number): string {
+  if (status === 400) return "The request could not be completed.";
   if (status === 403) return "You do not have permission to perform this action.";
   if (status === 404) return "The requested record was not found.";
   if (status === 409) return "The request conflicts with a recent change.";
@@ -142,32 +173,36 @@ function getApiErrorMessage(status: number): string {
   return "The request could not be completed.";
 }
 
-async function responseErrorMessage(response: Response): Promise<string> {
-  const fallback = getApiErrorMessage(response.status);
-  if (![403, 404, 409, 422].includes(response.status)) return fallback;
+async function readResponseBody(response: Response): Promise<unknown> {
   try {
-    const value = (await response.json()) as unknown;
-    if (!isRecord(value)) return fallback;
-    if (typeof value.detail === "string" && value.detail.trim()) {
-      return value.detail.trim().slice(0, 300);
-    }
-    if (response.status === 422 && Array.isArray(value.detail)) {
-      const messages = value.detail
-        .map((item) =>
-          isRecord(item) && typeof item.msg === "string" ? item.msg.trim() : ""
-        )
-        .filter(Boolean);
-      if (messages.length > 0) return messages.slice(0, 3).join(" ").slice(0, 300);
-    }
+    return (await response.json()) as unknown;
   } catch {
-    // Fall back to the status-specific safe message.
+    return undefined;
+  }
+}
+
+function responseErrorMessage(status: number, value: unknown): string {
+  const fallback = getApiErrorMessage(status);
+  if (![400, 403, 404, 409, 422, 429].includes(status) || !isRecord(value)) return fallback;
+  if (typeof value.detail === "string" && value.detail.trim()) {
+    return value.detail.trim().slice(0, 300);
+  }
+  if (status === 422 && Array.isArray(value.detail)) {
+    const messages = value.detail
+      .map((item) =>
+        isRecord(item) && typeof item.msg === "string"
+          ? item.msg.replace(/^Value error, /, "").trim()
+          : ""
+      )
+      .filter(Boolean);
+    if (messages.length > 0) return messages.slice(0, 3).join(" ").slice(0, 300);
   }
   return fallback;
 }
 
 function handleUnauthorizedResponse() {
   if (typeof document === "undefined") return;
-  document.cookie = "echosense_token=; path=/; max-age=0";
+  clearSessionCookies();
   window.location.href = "/login";
 }
 
@@ -179,7 +214,8 @@ async function apiRequest(
   const headers = buildApiHeaders(token, options?.headers);
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    // Inside a school, a super admin's every request carries that school's id.
+    res = await fetch(`${API_URL}${withSchoolScope(path, getSchoolScope())}`, {
       cache: "no-store",
       ...options,
       signal: getRequestSignal(options?.signal),
@@ -197,7 +233,17 @@ async function apiRequest(
     throw new ApiError(401, "Unauthorized");
   }
   if (!res.ok) {
-    throw new ApiError(res.status, await responseErrorMessage(res));
+    const body = res.status === 204 ? undefined : await readResponseBody(res);
+    if (res.status === 403) {
+      const kind = handleForbiddenResponse(isRecord(body) ? body.detail : undefined);
+      if (kind === "password_change_required") {
+        throw new ApiError(403, PASSWORD_CHANGE_MESSAGE);
+      }
+      if (kind === "school_inactive") {
+        throw new ApiError(403, SCHOOL_INACTIVE_MESSAGE);
+      }
+    }
+    throw new ApiError(res.status, responseErrorMessage(res.status, body));
   }
   return res;
 }
@@ -223,6 +269,11 @@ export async function getAlertsWithMetadata(
   if (params?.language) qs.set("language", params.language);
   if (params?.severity) qs.set("severity", params.severity);
   if (params?.duration_gate) qs.set("duration_gate", params.duration_gate);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.needs_review !== undefined) qs.set("needs_review", String(params.needs_review));
+  if (params?.action_needed !== undefined) qs.set("action_needed", String(params.action_needed));
+  if (params?.date_from) qs.set("date_from", params.date_from);
+  if (params?.date_to) qs.set("date_to", params.date_to);
   if (params?.skip !== undefined) qs.set("skip", String(params.skip));
   if (params?.limit !== undefined) qs.set("limit", String(params.limit));
   const query = qs.toString();
@@ -377,10 +428,83 @@ export async function rotateDeviceKey(
   );
 }
 
+// --- QR device setup -------------------------------------------------------------
+
+/** Super admin: create unclaimed boxes. Their setup codes come back only in this answer. */
+export async function provisionBoxes(count: number): Promise<ProvisionedBox[]> {
+  const endpoint = "/devices/provision";
+  const body = await apiFetch<unknown>(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ count }),
+  });
+  const boxes = (body as { boxes?: unknown })?.boxes;
+  if (!Array.isArray(boxes)) throw new Error("The server's answer did not list the new boxes.");
+  return boxes.map((box) => parseProvisionedBox(box, (device) => parseEdgeDeviceResponse(device, endpoint)));
+}
+
+/** Super admin: revoke the key, detach, and issue a new sticker for a box. */
+export async function resetBox(deviceId: string): Promise<ProvisionedBox> {
+  const endpoint = `/devices/${encodeURIComponent(deviceId)}/reset`;
+  return parseProvisionedBox(
+    await apiFetch<unknown>(endpoint, { method: "POST" }),
+    (device) => parseEdgeDeviceResponse(device, endpoint)
+  );
+}
+
+/** School admin: add a scanned (or typed) box to a classroom. No key is ever shown. */
+export async function claimDevice(classroomId: string, codes: ClaimCodes): Promise<EdgeDevice> {
+  const endpoint = `/classrooms/${encodeURIComponent(classroomId)}/devices/claim`;
+  return parseEdgeDeviceResponse(
+    await apiFetch<unknown>(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_code: codes.device_code, claim_code: codes.claim_code }),
+    }),
+    endpoint
+  );
+}
+
+/** Move a device to another classroom of the same school; it keeps working. */
+export async function moveDevice(deviceId: string, classroomId: string): Promise<EdgeDevice> {
+  const endpoint = `/devices/${encodeURIComponent(deviceId)}/move`;
+  return parseEdgeDeviceResponse(
+    await apiFetch<unknown>(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ classroom_id: classroomId }),
+    }),
+    endpoint
+  );
+}
+
+/** Take a device out of the school: its key stops working at once. */
+export async function removeDevice(deviceId: string): Promise<void> {
+  await apiFetch<unknown>(`/devices/${encodeURIComponent(deviceId)}/remove`, { method: "POST" });
+}
+
 export async function getAlert(alertId: number): Promise<Alert> {
   const endpoint = `/alerts/${alertId}`;
   return parseAlertResponse(
     await apiFetch<unknown>(endpoint),
+    endpoint
+  );
+}
+
+/** Mark an alert reviewed or resolved, or set it back to needing review. */
+export async function reviewAlert(
+  alertId: number,
+  status: "active" | "reviewed" | "resolved",
+  review: { outcome?: ReviewOutcome; note?: string } = {}
+): Promise<Alert> {
+  const endpoint = `/alerts/${alertId}/review`;
+  const note = review.note?.trim();
+  return parseAlertResponse(
+    await apiFetch<unknown>(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status, ...(review.outcome ? { outcome: review.outcome } : {}), ...(note ? { note } : {}) }),
+    }),
     endpoint
   );
 }
@@ -391,6 +515,17 @@ export async function getCategoryStats(): Promise<CategoryStats> {
 
 export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
   return apiFetch<AnalyticsSummary>("/alerts/analytics/summary");
+}
+
+/** Each classroom device's own check-in and Online/Offline state, for any signed-in role. */
+export async function getDeviceStatuses(): Promise<DeviceStatusResponse> {
+  return apiFetch<DeviceStatusResponse>("/devices/status");
+}
+
+/** One card per school for the super admin's All schools page. */
+export async function getSchoolSummaries(): Promise<SchoolSummaryCard[]> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  return apiFetch<SchoolSummaryCard[]>(`/schools/summary?tz=${encodeURIComponent(tz)}`);
 }
 
 export async function getHeartbeat(): Promise<HeartbeatStatus> {
@@ -421,27 +556,72 @@ export async function getLogsStats(): Promise<LogsStats> {
   return apiFetch<LogsStats>("/logs/stats");
 }
 
-export async function getSettings(): Promise<Settings> {
-  return systemSettingsToForm(await getSystemSettings());
+// Per-school settings. Inside a school, apiRequest adds the entered school's id, which is
+// how a super admin edits that school; a school admin always edits their own.
+export async function getSchoolSettings(): Promise<SchoolSettings> {
+  return parseSchoolSettings(await apiFetch<unknown>("/school-settings"));
 }
 
-export async function saveSettings(settings: Settings): Promise<Settings> {
-  const response = await apiFetch<unknown>("/system-settings/", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(settingsToUpdatePayload(settings)),
-  });
-  return systemSettingsToForm(parseSystemSettings(response));
+export async function updateSchoolSettings(update: SchoolSettingsUpdate): Promise<SchoolSettings> {
+  return parseSchoolSettings(
+    await apiFetch<unknown>("/school-settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(update),
+    })
+  );
+}
+
+export async function getSchoolTerms(): Promise<SchoolTerms> {
+  return parseSchoolTerms(await apiFetch<unknown>("/school-settings/terms"));
+}
+
+export async function addSchoolTerm(term: NewSchoolTermForm): Promise<SchoolTerm> {
+  return parseSchoolTerm(
+    await apiFetch<unknown>("/school-settings/terms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(term),
+    })
+  );
+}
+
+export async function deleteSchoolTerm(termId: number): Promise<void> {
+  await apiRequest(`/school-settings/terms/${termId}`, { method: "DELETE" });
+}
+
+export async function setGlobalTermForSchool(termId: number, enabled: boolean): Promise<GlobalTermForSchool> {
+  return parseGlobalTermForSchool(
+    await apiFetch<unknown>(`/school-settings/global-terms/${termId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    })
+  );
 }
 
 export async function getUsers(): Promise<User[]> {
   return apiFetch<User[]>("/users");
 }
 
-export async function registerUser(
-  data: { email: string; password: string; role: "admin" | "staff" | "counselor" }
-): Promise<User> {
-  return apiFetch<User>("/auth/register", {
+/** Replace the classrooms a teacher sees and is pushed alerts for. */
+export async function setUserClassrooms(userId: string, classroomIds: string[]): Promise<User> {
+  return apiFetch<User>(`/users/${encodeURIComponent(userId)}/classrooms`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ classroom_ids: classroomIds }),
+  });
+}
+
+/** Set a temporary password the person must change at their next sign-in. */
+export async function resetUserPassword(userId: string): Promise<PasswordResetResult> {
+  return apiFetch<PasswordResetResult>(`/users/${encodeURIComponent(userId)}/reset-password`, {
+    method: "POST",
+  });
+}
+
+export async function createUser(data: NewUserPayload): Promise<User> {
+  return apiFetch<User>("/users/", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -452,6 +632,23 @@ export async function getDictionary(): Promise<DictionaryEntry[]> {
   return parseDictionaryListResponse(
     await apiFetch<unknown>("/dictionary/")
   );
+}
+
+export interface DictionaryQuery {
+  search?: string;
+  language?: MonitoredTermLanguage | "";
+  skip: number;
+  limit: number;
+}
+
+export async function getDictionaryPage(
+  query: DictionaryQuery,
+  signal?: AbortSignal
+): Promise<{ entries: DictionaryEntry[]; total: number }> {
+  const params = dictionaryQueryParams(query);
+  const response = await apiRequest(`/dictionary/?${params}`, { signal });
+  const entries = parseDictionaryListResponse(await response.json());
+  return { entries, total: parseTotalCount(response.headers.get("x-total-count"), entries.length) };
 }
 
 export async function addDictionaryEntry(entry: {
@@ -549,4 +746,141 @@ export async function deleteUser(userId: string): Promise<void> {
   await apiRequest(`/users/${userId}`, {
     method: "DELETE",
   });
+}
+
+export async function changePassword(input: {
+  current_password: string;
+  new_password: string;
+}): Promise<User> {
+  return apiFetch<User>("/auth/change-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function getSchools(): Promise<School[]> {
+  return parseSchoolList(await apiFetch<unknown>("/schools"));
+}
+
+export async function createSchool(name: string): Promise<School> {
+  return parseSchool(
+    await apiFetch<unknown>("/schools", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    })
+  );
+}
+
+export async function updateSchool(
+  schoolId: string,
+  input: { name?: string; is_active?: boolean }
+): Promise<School> {
+  const endpoint = `/schools/${encodeURIComponent(schoolId)}`;
+  return parseSchool(
+    await apiFetch<unknown>(endpoint, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+    endpoint
+  );
+}
+
+// --- Device Wi-Fi ---
+
+function wifiPath(deviceId: string, rest = ""): string {
+  return `/devices/${encodeURIComponent(deviceId)}/wifi${rest}`;
+}
+
+export async function getDeviceWifi(deviceId: string): Promise<DeviceWifi> {
+  const endpoint = wifiPath(deviceId);
+  const value = await apiFetch<unknown>(endpoint);
+  if (!isRecord(value) || !isRecord(value.current) || !Array.isArray(value.networks)) {
+    throw new ApiContractError(endpoint, "does not match the Wi-Fi schema");
+  }
+  return value as unknown as DeviceWifi;
+}
+
+function wifiCommand(endpoint: string, method: string, body?: unknown): Promise<WifiCommand> {
+  return apiFetch<WifiCommand>(endpoint, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+}
+
+export function addWifiNetwork(
+  deviceId: string,
+  body: { ssid: string; password?: string; priority?: number }
+): Promise<WifiCommand> {
+  return wifiCommand(wifiPath(deviceId, "/networks"), "POST", body);
+}
+
+export function updateWifiNetwork(
+  deviceId: string,
+  ssid: string,
+  body: { password?: string | null; priority?: number }
+): Promise<WifiCommand> {
+  return wifiCommand(wifiPath(deviceId, `/networks/${encodeURIComponent(ssid)}`), "PATCH", body);
+}
+
+export function removeWifiNetwork(deviceId: string, ssid: string): Promise<WifiCommand> {
+  return wifiCommand(wifiPath(deviceId, `/networks/${encodeURIComponent(ssid)}`), "DELETE");
+}
+
+export function scanWifiNetworks(deviceId: string): Promise<WifiCommand> {
+  return wifiCommand(wifiPath(deviceId, "/scan"), "POST");
+}
+
+export function connectWifiNetwork(deviceId: string, ssid: string): Promise<WifiCommand> {
+  return wifiCommand(wifiPath(deviceId, "/connect"), "POST", { ssid });
+}
+
+// ── Dashboard analytics (docs/room_risk.md) ──
+
+export function getRoomRisk(query: string): Promise<RoomRiskResponse> {
+  return apiFetch<RoomRiskResponse>(`/alerts/analytics/room-risk?${query}`);
+}
+
+export function getTopWords(query: string): Promise<TopWordsResponse> {
+  return apiFetch<TopWordsResponse>(`/alerts/analytics/top-words?${query}`);
+}
+
+export async function getMyNotificationSettings(): Promise<MyNotificationSettings> {
+  return parseMyNotificationSettings(await apiFetch<unknown>("/me/notification-settings"));
+}
+
+export async function updateMyNotificationSettings(
+  update: Partial<MyNotificationSettings>
+): Promise<MyNotificationSettings> {
+  return parseMyNotificationSettings(
+    await apiFetch<unknown>("/me/notification-settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(update),
+    })
+  );
+}
+
+/** Admins only on the backend. */
+export function getNotificationWarnings(): Promise<NotificationWarning[]> {
+  return apiFetch<NotificationWarning[]>("/classrooms/notification-warnings");
+}
+
+// ── Reports (C5, docs/reports.md) ──
+
+export function getReportSummary(query: string): Promise<ReportSummary> {
+  return apiFetch<ReportSummary>(`/reports/summary?${query}`);
+}
+
+/** The PDF or Excel file, with the bearer token; `disposition` carries the server filename when readable. */
+export async function downloadReportFile(
+  query: string,
+  format: ReportFormat
+): Promise<{ blob: Blob; disposition: string | null }> {
+  const res = await apiRequest(reportExportPath(query, format));
+  return { blob: await res.blob(), disposition: res.headers.get("Content-Disposition") };
 }

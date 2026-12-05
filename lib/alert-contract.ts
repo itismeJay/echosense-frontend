@@ -1,5 +1,6 @@
 import type {
   Alert,
+  AlertAcknowledger,
   AlertLanguage,
   AlertSeverity,
   AlertStatus,
@@ -12,7 +13,9 @@ import type {
   PushStatus,
   RawAlertDto,
   SeverityEvidence,
+  UnlistedTerm,
 } from "./types";
+import { parseReviewOutcome } from "./review-outcome.ts";
 
 const REVIEW_MESSAGE =
   "Unverified possible-aggression alert. Human review required.";
@@ -190,7 +193,7 @@ function canonicalSeverity(value: unknown): CanonicalSeverity | undefined {
 }
 
 export function normalizeAlertStatus(value: unknown): AlertStatus {
-  return value === "active" || value === "resolved" ? value : "unknown";
+  return value === "active" || value === "reviewed" || value === "resolved" ? value : "unknown";
 }
 
 function triggerType(value: unknown): AlertTriggerType {
@@ -227,6 +230,26 @@ function parseMatchedTerm(
     language: value.language as MatchedTerm["language"],
     match_type: matchType,
   };
+}
+
+/** Lenient: an entry the dashboard cannot show is skipped, never fatal to the alert. */
+function parseUnlistedTerms(value: unknown): UnlistedTerm[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const parsed: UnlistedTerm[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const term = nonBlankString(item.term);
+    if (!term) continue;
+    parsed.push({
+      term,
+      language: MATCHED_TERM_LANGUAGES.has(String(item.language))
+        ? (item.language as UnlistedTerm["language"])
+        : null,
+      match_type: nonBlankString(item.match_type) ?? "exact",
+      source: item.source === "school" ? "school" : "unlisted",
+    });
+  }
+  return parsed;
 }
 
 function parseSeverityEvidence(value: unknown): SeverityEvidence | null | undefined {
@@ -369,11 +392,14 @@ function parseAlert(value: unknown, index: number, endpoint: string): Alert {
     device_identifier: nullableString(value.device_identifier),
     device_source: evidenceObject(value.device_source),
     status: normalizeAlertStatus(value.status),
+    review_outcome: parseReviewOutcome(value.review_outcome),
+    review_note: nullableString(value.review_note),
     created_at: createdAt,
     event_start_timestamp: validOptionalTimestamp(value.event_start_timestamp),
     event_end_timestamp: validOptionalTimestamp(value.event_end_timestamp),
     trigger_timestamp: validOptionalTimestamp(value.trigger_timestamp),
     test_mode: testMode,
+    outside_school_hours: value.outside_school_hours === true,
     delivery_status: delivery as DeliveryStatus,
     push_status: push,
     push_attempt_count: value.push_attempt_count === null ? null : Number.isInteger(value.push_attempt_count) && Number(value.push_attempt_count) >= 0 ? value.push_attempt_count as number : undefined,
@@ -404,11 +430,26 @@ function parseAlert(value: unknown, index: number, endpoint: string): Alert {
     language,
     language_confidence: languageConfidence,
     matched_terms: matchedTerms as MatchedTerm[] | null | undefined,
+    unlisted_terms: parseUnlistedTerms(value.unlisted_terms),
+    needs_review: value.needs_review === true,
+    action_needed: value.action_needed === true,
+    action_needed_reason: nonBlankString(value.action_needed_reason) ?? null,
+    acknowledged_by: parseAcknowledger(value.acknowledged_by),
+    acknowledged_at: validOptionalTimestamp(value.acknowledged_at) ?? null,
     hard_hits: value.hard_hits === null ? null : stringArray(value.hard_hits),
     soft_hits: value.soft_hits === null ? null : stringArray(value.soft_hits),
     duration_gate: nullableString(value.duration_gate),
     required_duration: value.required_duration === null ? null : isFiniteNumber(value.required_duration) ? value.required_duration : undefined,
   };
+}
+
+function parseAcknowledger(value: unknown): AlertAcknowledger | null {
+  if (!isRecord(value)) return null;
+  const name = nonBlankString(value.name);
+  const role = nonBlankString(value.role);
+  const id = typeof value.id === "number" || typeof value.id === "string" ? value.id : null;
+  if (!name || !role || id === null) return null;
+  return { id, name, role };
 }
 
 export function parseAlertListResult(

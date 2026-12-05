@@ -14,21 +14,21 @@ import { formatTimestamp } from "../lib/format.ts";
 
 const AUDIT_RECORD = {
   id: "7",
-  occurred_at: "2026-07-27T10:42:00Z",
-  actor_user_id: "10",
-  actor_email: "admin@school.edu",
-  actor_role: "admin",
-  action: "UPDATE_SETTINGS",
-  resource: "Detection Settings",
-  resource_id: "settings-1",
-  target: "Confidence Threshold",
-  status: "SUCCESS",
-  description: "Changed confidence threshold.",
+  done_at: "2026-07-27T10:42:00Z",
+  done_by_user_id: "10",
+  done_by_email: "admin@school.edu",
+  done_by_role: "admin",
+  action_done: "UPDATE_SETTINGS",
+  affected_item_type: "Detection Settings",
+  affected_item_id: "settings-1",
+  affected_item_name: "Confidence Threshold",
+  result: "SUCCESS",
+  details: "Changed confidence threshold.",
   ip_address: "127.0.0.1",
-  user_agent: "Mozilla/5.0",
+  browser_or_app: "Mozilla/5.0",
   request_id: "request-7",
-  metadata: { previous: 0.8, current: 0.85 },
-  created_at: "2026-07-27T10:42:00Z",
+  extra_details: { previous: 0.8, current: 0.85 },
+  saved_at: "2026-07-27T10:42:00Z",
 };
 
 const AUDIT_PAGE = {
@@ -43,9 +43,9 @@ test("parses the deployed paginated audit response", () => {
   const page = parseAuditLogListResponse(AUDIT_PAGE);
 
   assert.equal(page.items[0].id, "7");
-  assert.equal(page.items[0].occurred_at, AUDIT_RECORD.occurred_at);
-  assert.equal(page.items[0].actor_role, "admin");
-  assert.equal(page.items[0].status, "SUCCESS");
+  assert.equal(page.items[0].done_at, AUDIT_RECORD.done_at);
+  assert.equal(page.items[0].done_by_role, "admin");
+  assert.equal(page.items[0].result, "SUCCESS");
   assert.equal(page.total, 1);
   assert.equal(page.total_pages, 1);
 });
@@ -56,18 +56,18 @@ test("accepts nullable legacy fields from the deployed schema", () => {
     items: [
       {
         id: "8",
-        action: "LOGIN_FAILED",
-        resource: "Authentication",
-        occurred_at: null,
-        status: null,
-        metadata: {},
+        action_done: "LOGIN_FAILED",
+        affected_item_type: "Authentication",
+        done_at: null,
+        result: null,
+        extra_details: {},
       },
     ],
   });
 
-  assert.equal(page.items[0].occurred_at, null);
-  assert.equal(page.items[0].actor_email, null);
-  assert.equal(page.items[0].status, null);
+  assert.equal(page.items[0].done_at, null);
+  assert.equal(page.items[0].done_by_email, null);
+  assert.equal(page.items[0].result, null);
 });
 
 test("rejects the old raw-array audit response", () => {
@@ -86,7 +86,7 @@ test("rejects malformed pagination and audit records", () => {
     () =>
       parseAuditLogListResponse({
         ...AUDIT_PAGE,
-        items: [{ ...AUDIT_RECORD, status: "UNKNOWN" }],
+        items: [{ ...AUDIT_RECORD, result: "UNKNOWN" }],
       }),
     ApiContractError
   );
@@ -101,14 +101,14 @@ test("invalid and missing timestamps never throw", () => {
     assert.equal(
       formatTimestamp("not-a-date", {
         recordId: "audit-7",
-        field: "occurred_at",
+        field: "done_at",
       }),
       "Invalid timestamp"
     );
     assert.equal(
       formatTimestamp(null, {
         recordId: "audit-8",
-        field: "occurred_at",
+        field: "done_at",
       }),
       "Time unavailable"
     );
@@ -120,11 +120,11 @@ test("invalid and missing timestamps never throw", () => {
 });
 
 test("formats stable action values without changing filter values", () => {
-  assert.equal(formatAuditAction("LOGIN_FAILED"), "Failed Login");
-  assert.equal(formatAuditAction("CREATE_USER"), "Created User");
+  assert.equal(formatAuditAction("LOGIN_FAILED"), "Failed to sign in");
+  assert.equal(formatAuditAction("CREATE_USER"), "Added a person");
   assert.equal(
     formatAuditAction("Updated System Settings"),
-    "Updated System Settings"
+    "Updated system settings"
   );
 });
 
@@ -156,11 +156,11 @@ test("serializes every backend filter and pagination field", () => {
     page: 2,
     page_size: 50,
     search: "login",
-    actor_email: "admin@school.edu",
-    actor_role: "admin",
-    action: "LOGIN",
-    resource: "Authentication",
-    status: "SUCCESS",
+    done_by_email: "admin@school.edu",
+    done_by_role: "admin",
+    action_done: "LOGIN",
+    affected_item_type: "Authentication",
+    result: "SUCCESS",
     date_from: "2026-07-01",
     date_to: "2026-07-31",
     sort_order: "asc",
@@ -170,11 +170,11 @@ test("serializes every backend filter and pagination field", () => {
   assert.equal(params.get("page"), "2");
   assert.equal(params.get("page_size"), "50");
   assert.equal(params.get("search"), "login");
-  assert.equal(params.get("actor_email"), "admin@school.edu");
-  assert.equal(params.get("actor_role"), "admin");
-  assert.equal(params.get("action"), "LOGIN");
-  assert.equal(params.get("resource"), "Authentication");
-  assert.equal(params.get("status"), "SUCCESS");
+  assert.equal(params.get("done_by_email"), "admin@school.edu");
+  assert.equal(params.get("done_by_role"), "admin");
+  assert.equal(params.get("action_done"), "LOGIN");
+  assert.equal(params.get("affected_item_type"), "Authentication");
+  assert.equal(params.get("result"), "SUCCESS");
   assert.equal(params.get("date_from"), "2026-07-01");
   assert.equal(params.get("date_to"), "2026-07-31");
   assert.equal(params.get("sort_order"), "asc");
@@ -184,19 +184,27 @@ test("serializes every backend filter and pagination field", () => {
   });
   assert.equal(exportParams.has("page"), false);
   assert.equal(exportParams.has("page_size"), false);
-  assert.equal(exportParams.get("status"), "SUCCESS");
+  assert.equal(exportParams.get("result"), "SUCCESS");
 });
 
 test("preserves all shareable audit filters in the URL", () => {
   const params = auditFiltersToSearchParams({
     ...DEFAULT_AUDIT_FILTERS,
     page: 2,
-    actor_role: "admin",
-    status: "FAILURE",
+    done_by_role: "admin",
+    result: "FAILURE",
   });
   const restored = auditFiltersFromSearchParams(params);
 
   assert.equal(restored.page, 2);
-  assert.equal(restored.actor_role, "admin");
-  assert.equal(restored.status, "FAILURE");
+  assert.equal(restored.done_by_role, "admin");
+  assert.equal(restored.result, "FAILURE");
+});
+
+test("activity log uses one tense and drops names that repeat the item", async () => {
+  const { auditItemName, formatAuditAction } = await import("../lib/audit-log.ts");
+  assert.equal(formatAuditAction("UPDATE_SCHOOL_SETTINGS"), "Updated school settings");
+  assert.equal(formatAuditAction("GENERATE_REPORT"), "Generated a report");
+  assert.equal(auditItemName("School settings", "School settings"), null);
+  assert.equal(auditItemName("Classroom", "Room 4"), "Room 4");
 });

@@ -1,3 +1,4 @@
+import { plainLabel } from "./labels.ts";
 import type { AlertLanguage, AlertSeverity } from "./types";
 
 export function formatConfidence(n: number): string {
@@ -79,17 +80,21 @@ export function formatTimestamp(
   const parsed = parseDateInput(value, "formatTimestamp", context);
   if (!parsed.date) return parsed.fallback;
 
-  const time = new Intl.DateTimeFormat("en-US", {
+  return formatDateTime(parsed.date);
+}
+
+/** "Dec 5, 2026, 10:42 AM": the one date-and-time format on screen. */
+export function formatDateTime(value: DateInput): string {
+  const parsed = parseDateInput(value, "formatDateTime");
+  if (!parsed.date) return parsed.fallback;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
   }).format(parsed.date);
-  const dateStr = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(parsed.date);
-  return `${time} — ${dateStr}`;
 }
 
 export function formatTime(value: DateInput): string {
@@ -139,11 +144,25 @@ export function formatUptime(ms: number): string {
   return `${minutes}m`;
 }
 
+/** Severity tag colors from the design tokens: High red, Medium amber, Low green. */
 export function severityColor(s: AlertSeverity): string {
-  if (s === "high")   return "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/25";
-  if (s === "medium") return "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/15 dark:text-amber-400 dark:border-amber-500/25";
-  if (s === "low") return "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/25";
-  return "bg-slate-500/10 text-slate-700 border-slate-500/20 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/25";
+  if (s === "high") return "bg-sev-high-bg text-sev-high border-sev-high/40";
+  if (s === "medium") return "bg-sev-medium-bg text-sev-medium border-sev-medium/40";
+  if (s === "low") return "bg-sev-low-bg text-sev-low border-sev-low/40";
+  return "bg-surface text-muted border-line";
+}
+
+/** "Today, 8:15 AM", "Yesterday, 8:15 AM", else "Oct 26, 2026, 8:15 AM". */
+export function formatWhen(value: DateInput, now: Date = new Date()): string {
+  const parsed = parseDateInput(value, "formatWhen");
+  if (!parsed.date) return parsed.fallback;
+  const time = formatTime(parsed.date);
+  const day = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  if (day(parsed.date) === day(now)) return `Today, ${time}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (day(parsed.date) === day(yesterday)) return `Yesterday, ${time}`;
+  return formatDateTime(parsed.date);
 }
 
 export function capitalize(s: string): string {
@@ -151,22 +170,20 @@ export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-// Tailwind badge classes per emotion.
-// angry=red, aggressive=orange, distressed=yellow, upset=amber, neutral/unknown=gray.
+// Badge classes per emotion, from the theme tokens: angry red; aggressive, distressed and
+// upset amber; neutral and unknown grey. The emotion word is always shown with the color.
 export function emotionBadgeColor(emotion?: string): string {
   switch ((emotion ?? "").toLowerCase()) {
     case "angry":
-      return "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/25";
+      return "bg-sev-high-bg text-sev-high border-sev-high/40";
     case "aggressive":
-      return "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/15 dark:text-orange-400 dark:border-orange-500/25";
     case "distressed":
-      return "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/15 dark:text-yellow-400 dark:border-yellow-500/25";
     case "upset":
-      return "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/15 dark:text-amber-400 dark:border-amber-500/25";
+      return "bg-sev-medium-bg text-sev-medium border-sev-medium/40";
     case "neutral":
-      return "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-400/15 dark:text-gray-300 dark:border-gray-400/25";
+      return "bg-surface text-ink border-line-strong";
     default: // unknown / silent / missing
-      return "bg-gray-500/10 text-gray-500 border-gray-500/20 dark:bg-gray-500/15 dark:text-gray-400 dark:border-gray-500/25";
+      return "bg-surface text-muted border-line";
   }
 }
 
@@ -181,11 +198,11 @@ export const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export const CATEGORY_COLORS: Record<string, string> = {
-  academic_shaming:   "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/25",
-  appearance_shaming: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/15 dark:text-purple-400 dark:border-purple-500/25",
-  body_shaming:       "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/15 dark:text-orange-400 dark:border-orange-500/25",
-  emotional_taunting: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/15 dark:text-yellow-400 dark:border-yellow-500/25",
-  threat:             "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/25",
+  academic_shaming:   "bg-surface text-ink border-line-strong",
+  appearance_shaming: "bg-surface text-ink border-line-strong",
+  body_shaming:       "bg-surface text-ink border-line-strong",
+  emotional_taunting: "bg-surface text-ink border-line-strong",
+  threat:             "bg-sev-high-bg text-sev-high border-sev-high/40",
 };
 
 export function durationGateLabel(gate?: string | null): string {
@@ -195,12 +212,12 @@ export function durationGateLabel(gate?: string | null): string {
     case "repeated": return "Repeated phrase";
     case "medium":   return "Multiple terms";
     case "soft":     return "Possible pattern";
-    default:         return gate ?? "—";
+    default:         return plainLabel(gate);
   }
 }
 
 export function categoryBadgeColor(cat: string): string {
-  return CATEGORY_COLORS[cat] ?? "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-400/15 dark:text-gray-300 dark:border-gray-400/25";
+  return CATEGORY_COLORS[cat] ?? "bg-surface text-ink border-line-strong";
 }
 
 export function categoryLabel(cat: string): string {

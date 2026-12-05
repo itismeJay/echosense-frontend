@@ -8,7 +8,9 @@ import {
   parseAlertResponse,
 } from "../lib/alert-contract.ts";
 import {
+  alertReason,
   alertStatusLabel,
+  plainEvidenceValue,
   exactTranscript,
   HISTORICAL_SEVERITY_EVIDENCE_MESSAGE,
   HUMAN_REVIEW_NOTE,
@@ -300,8 +302,9 @@ test("maps supported and unknown status values without implying guilt", () => {
   assert.equal(priorityLabel(BASE_ALERT.severity), "Medium priority");
   assert.equal(unknown.severity, "medium");
   assert.equal(alertStatusLabel(), "Unverified — review required");
-  assert.equal(reviewStatusLabel(BASE_ALERT), "Awaiting review");
-  assert.equal(reviewStatusLabel({ ...BASE_ALERT, status: "resolved" }), "Marked resolved");
+  assert.equal(reviewStatusLabel(BASE_ALERT), "Needs review");
+  assert.equal(reviewStatusLabel({ ...BASE_ALERT, status: "reviewed" }), "Handled");
+  assert.equal(reviewStatusLabel({ ...BASE_ALERT, status: "resolved" }), "Handled");
   assert.equal(reviewStatusLabel(unknown), "Review status unavailable");
 });
 
@@ -318,7 +321,7 @@ test("renders LOW, MEDIUM, and HIGH from canonical mocked API responses", () => 
   );
   assert.deepEqual(
     alerts.map((alert) => severityLabel(alert.severity)),
-    ["LOW", "MEDIUM", "HIGH"]
+    ["Low", "Medium", "High"]
   );
   assert.deepEqual(
     alerts.map((alert) => severitySummary(alert.severity)),
@@ -335,7 +338,7 @@ test("keeps lowercase severity compatible and never defaults invalid values to L
   assert.equal(normalizeAlertSeverity("MeDiUm"), "medium");
   assert.equal(normalizeAlertSeverity(" HIGH "), "high");
   assert.equal(normalizeAlertSeverity("critical"), "unknown");
-  assert.equal(severityLabel("unknown"), "SEVERITY UNAVAILABLE");
+  assert.equal(severityLabel("unknown"), "Severity unavailable");
 
   assert.throws(
     () => parseAlertResponse({ ...BASE_ALERT, severity: "critical" }),
@@ -497,4 +500,25 @@ test("authenticated API headers use the bearer token without rendering it", () =
   assert.equal(headers.get("Authorization"), `Bearer ${syntheticToken}`);
   assert.equal(headers.get("Accept"), "application/json");
   assert.doesNotMatch(REQUIRED_REVIEW_NOTICE, new RegExp(syntheticToken));
+});
+
+test("alert parser keeps a known review outcome and note", () => {
+  const alert = parseAlertResponse({ ...BASE_ALERT, status: "reviewed", review_outcome: "false_alert", review_note: "ok" });
+  assert.equal(alert.review_outcome, "false_alert");
+  assert.equal(alert.review_note, "ok");
+  assert.equal(parseAlertResponse({ ...BASE_ALERT, review_outcome: "bogus" }).review_outcome, null);
+});
+
+test("threat reasons read as threats, self-harm as self-harm", () => {
+  const withKeys = (categories, reasons = []) => ({ ...BASE_ALERT, categories, severity_reasons: reasons });
+  assert.equal(alertReason(withKeys([], ["threat_or_self_harm_term"])), "Threat to hurt someone");
+  assert.equal(alertReason(withKeys(["threat"], ["threat_or_self_harm_term"])), "Threat to hurt someone");
+  assert.equal(alertReason(withKeys(["self_harm_directive"], ["threat_or_self_harm_term"])), "Words about hurting oneself");
+});
+
+test("technical evidence is shown in plain words", () => {
+  assert.equal(supportingEvidenceLabel("semantic_pending:sent_before_ai_check"), "Sent right away (threat)");
+  assert.equal(supportingEvidenceLabel("loudness:loud:12.0db_above_floor"), "Loud (12 dB above room noise)");
+  assert.equal(supportingEvidenceLabel("action_needed:true"), "Needs action");
+  assert.equal(plainEvidenceValue("supporting_only"), "Supporting sign only");
 });

@@ -3,47 +3,62 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft,
-  CalendarClock,
-  Fingerprint,
-  Hash,
-  MapPin,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowLeft, Check, FlaskConical, RotateCcw } from "lucide-react";
 import AlertEvidence from "@/components/AlertEvidence";
-import AlertListSkeleton from "@/components/AlertListSkeleton";
-import SeverityBadge from "@/components/SeverityBadge";
+import ReviewOutcomeDialog from "@/components/ReviewOutcomeDialog";
+import LanguageBadge from "@/components/LanguageBadge";
+import TranscriptQuote from "@/components/TranscriptQuote";
+import { Button, Detail, ErrorState, LoadingRows, Note, Page } from "@/components/ui";
+import { OutsideHoursTag, ReviewState, SeverityTag } from "@/components/ui/status";
+import { AcknowledgedBy, TakeActionBanner } from "@/components/dashboard/parts";
 import {
-  REQUIRED_REVIEW_NOTICE,
+  SHORT_REVIEW_NOTICE,
+  WHAT_TO_DO,
+  alertReason,
+  alertTerms,
   classroomLabel,
   deliveryStatusLabel,
   isTestAlert,
+  noWordsReason,
   pushStatusLabel,
-  reviewStatusLabel,
   schoolLabel,
-  severitySummary,
+  storedTranscript,
   triggerTypeLabel,
+  wordsHeard,
 } from "@/lib/alert-presentation";
 import { ApiError, getAlert } from "@/lib/api";
 import { useAlerts } from "@/lib/AlertsProvider";
 import { formatTimestamp } from "@/lib/format";
+import { useReviewAlert } from "@/lib/useReviewAlert";
 import type { Alert } from "@/lib/types";
+import type { ReviewOutcome } from "@/lib/review-outcome";
+
+function BackLink() {
+  return (
+    <Link
+      href="/alerts"
+      className="inline-flex min-h-11 items-center gap-2 rounded-control text-body font-medium text-ink hover:underline"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      Back to alerts
+    </Link>
+  );
+}
+
+function timestamp(value: string | null | undefined): string {
+  return value ? formatTimestamp(value) : "Not recorded";
+}
 
 export default function AlertDetailPage() {
   const params = useParams<{ id: string }>();
   const { alerts } = useAlerts();
+  const { setStatus, pendingId } = useReviewAlert();
   const alertId = Number(params.id);
-  const providerAlert = Number.isInteger(alertId)
-    ? alerts.find((item) => item.id === alertId)
-    : undefined;
+  const providerAlert = Number.isInteger(alertId) ? alerts.find((item) => item.id === alertId) : undefined;
   const [alert, setAlert] = useState<Alert | undefined>(providerAlert);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const requestInFlightRef = useRef(false);
-  const alertRef = useRef<Alert | undefined>(providerAlert);
 
   const loadAlert = useCallback(async () => {
     if (requestInFlightRef.current) return;
@@ -54,263 +69,266 @@ export default function AlertDetailPage() {
       return;
     }
     requestInFlightRef.current = true;
-    if (alertRef.current) setRefreshing(true);
-    else setLoading(true);
     setErrorStatus(null);
     try {
-      const nextAlert = await getAlert(alertId);
-      alertRef.current = nextAlert;
-      setAlert(nextAlert);
-      setLastUpdated(new Date());
+      setAlert(await getAlert(alertId));
     } catch (error) {
       setErrorStatus(error instanceof ApiError ? error.status : 500);
     } finally {
       setLoading(false);
-      setRefreshing(false);
       requestInFlightRef.current = false;
     }
   }, [alertId]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      void loadAlert();
-    }, 0);
-    const interval = setInterval(() => {
-      void loadAlert();
-    }, 10_000);
+    const timer = setTimeout(() => void loadAlert(), 0);
+    const interval = setInterval(() => void loadAlert(), 10_000);
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
     };
   }, [loadAlert]);
 
+  const [asking, setAsking] = useState<"resolved" | null>(null);
+
+  const changeStatus = async (
+    status: "active" | "reviewed" | "resolved",
+    review: { outcome?: ReviewOutcome; note?: string } = {}
+  ) => {
+    if (!alert) return;
+    const updated = await setStatus(alert, status, { undo: true, ...review });
+    if (updated) {
+      setAlert(updated);
+      setAsking(null);
+    }
+  };
+
   if (loading && !alert) {
     return (
-      <div className="mx-auto max-w-4xl p-4 md:p-6 lg:p-8">
-        <div className="mb-6 h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
-        <AlertListSkeleton count={1} />
-      </div>
+      <Page>
+        <BackLink />
+        <div className="mt-6 rounded-panel border border-line">
+          <LoadingRows rows={4} label="Loading alert" />
+        </div>
+      </Page>
     );
   }
 
-  if (
-    errorStatus !== null &&
-    errorStatus !== 404 &&
-    (!alert || errorStatus === 401 || errorStatus === 403)
-  ) {
+  if (errorStatus !== null && errorStatus !== 404 && (!alert || errorStatus === 401 || errorStatus === 403)) {
     const forbidden = errorStatus === 403;
     const unauthorized = errorStatus === 401;
     return (
-      <main className="mx-auto max-w-4xl p-4 md:p-6 lg:p-8">
-        <Link
-          href="/alerts"
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-indigo-700 hover:text-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-600 dark:text-indigo-300"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to Alerts
-        </Link>
-        <div
-          role="alert"
-          className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 dark:border-red-900/60 dark:bg-red-950/30"
-        >
-          <h1 className="text-xl font-bold text-red-950 dark:text-red-100">
-            {unauthorized
-              ? "Your session is no longer authorized."
-              : forbidden
-              ? "You do not have permission to view this alert."
-              : "We couldn’t load this classroom alert."}
-          </h1>
-          <p className="mt-2 text-sm text-red-800 dark:text-red-200">
+      <Page>
+        <BackLink />
+        <div className="mt-6 max-w-2xl">
+          <ErrorState
+            title={
+              unauthorized
+                ? "Your session is no longer authorized."
+                : forbidden
+                  ? "You do not have permission to view this alert."
+                  : "We couldn’t load this classroom alert."
+            }
+            onRetry={!forbidden && !unauthorized ? () => void loadAlert() : undefined}
+            retryLabel="Retry"
+          >
             {unauthorized
               ? "Sign in again to continue."
               : forbidden
-              ? "Contact an administrator if you believe you should have access."
-              : "The service may be temporarily unavailable. Please try again."}
-          </p>
-          {!forbidden && !unauthorized && (
-            <button
-              type="button"
-              onClick={() => void loadAlert()}
-              className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Retry
-            </button>
-          )}
+                ? "Alerts from other schools are hidden. Ask your school administrator if you need access."
+                : "EchoSense may be busy. Check the internet connection, then select Retry."}
+          </ErrorState>
         </div>
-      </main>
+      </Page>
     );
   }
 
   if (errorStatus === 404 || !alert) {
     return (
-      <main className="mx-auto max-w-4xl p-4 md:p-6 lg:p-8">
-        <Link
-          href="/alerts"
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-indigo-700 hover:text-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-600 dark:text-indigo-300"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to Alerts
-        </Link>
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
-          <h1 className="text-xl font-bold text-slate-950 dark:text-white">
-            Alert not found
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            This alert is not available in the current alert history.
+      <Page>
+        <BackLink />
+        <div className="mt-6 max-w-2xl">
+          <h1 className="text-display font-semibold text-ink">Alert not found</h1>
+          <p className="mt-2 text-body-lg text-muted">
+            This alert may belong to another school, or the link is incomplete. Go back to Alerts to find it in the
+            list.
           </p>
         </div>
-      </main>
+      </Page>
     );
   }
 
+  const words = wordsHeard(alert, 12);
+  const transcript = storedTranscript(alert)?.trim();
+  const language = alert.language && alert.language !== "unknown" ? alert.language : alertTerms(alert)[0]?.language;
+  const pending = pendingId === alert.id;
+
   return (
-    <main className="mx-auto max-w-4xl p-4 md:p-6 lg:p-8">
-      <Link
-        href="/alerts"
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-indigo-700 hover:text-indigo-900 focus-visible:ring-2 focus-visible:ring-indigo-600 dark:text-indigo-300"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back to Alerts
-      </Link>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-        <span>{lastUpdated ? `Last refreshed ${lastUpdated.toLocaleTimeString()}` : "Refreshing current status…"}</span>
-        <button
-          type="button"
-          onClick={() => void loadAlert()}
-          disabled={refreshing}
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 font-semibold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-          Refresh status
-        </button>
-      </div>
-
-      {errorStatus !== null && (
-        <div
-          role="alert"
-          className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100"
-        >
-          The latest alert details could not be refreshed. The validated
-          evidence shown below came from the alert list.
-        </div>
-      )}
+    <Page className="max-w-[960px]">
+      <BackLink />
 
       {isTestAlert(alert) && (
-        <div className="mt-4 rounded-2xl border-4 border-blue-600 bg-blue-50 p-5 text-blue-950 dark:bg-blue-950/50 dark:text-blue-100">
-          <p className="text-lg font-black tracking-wide">TEST ALERT — NOT A REAL INCIDENT</p>
-          <p className="mt-1 text-sm">Synthetic test data for end-to-end delivery verification.</p>
+        <div className="mt-4 flex items-start gap-3 rounded-panel border-2 border-ink p-4">
+          <FlaskConical className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="text-body-lg font-semibold text-ink">Test alert, not a real incident</p>
+            <p className="text-body text-muted">Sent to check that alerts reach this dashboard.</p>
+          </div>
         </div>
       )}
 
-      <header className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
-              Classroom Monitoring System
+      <div className="mt-4 empty:hidden">
+        <TakeActionBanner alert={alert} onHandled={setAlert} showLink={false} showHandle={false} />
+      </div>
+
+      <header className="mt-4 border-b border-line pb-5">
+        <section aria-labelledby="said-title">
+          <h1 id="said-title" className="text-title font-semibold text-ink">
+            What was said
+          </h1>
+          {transcript ? (
+            <p className="mt-2 select-text whitespace-pre-wrap text-body-lg text-ink">
+              <TranscriptQuote text={transcript} terms={words} />
             </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-950 sm:text-3xl dark:text-white">
-              Possible aggression alert
-            </h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              {severitySummary(alert.severity)}
+          ) : (
+            <>
+              <p className="mt-2 text-body-lg text-muted">Transcript not available</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {words.length > 0 ? (
+                  words.map((word) => (
+                    <span key={word} className="rounded-tag bg-surface px-2 py-1 text-body-lg font-semibold text-ink">
+                      “{word}”
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-body text-muted">{noWordsReason(alert)}</span>
+                )}
+              </div>
+            </>
+          )}
+          {language && (
+            <p className="mt-2 flex items-center gap-2 text-body text-muted">
+              Language <LanguageBadge language={language} size="md" />
             </p>
-          </div>
-          <SeverityBadge severity={alert.severity} dot />
-        </div>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <div className="flex gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-            <Hash className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Alert ID
-              </p>
-              <p className="mt-1 break-all font-semibold text-slate-950 dark:text-white">
-                {alert.id}
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-            <Fingerprint className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Event ID
-              </p>
-              <p className="mt-1 break-all font-mono text-sm font-semibold text-slate-950 dark:text-white">
-                {alert.event_id ?? "Not recorded for this alert"}
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-            <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Classroom
-              </p>
-              <p className="mt-1 font-semibold text-slate-950 dark:text-white">
-                {classroomLabel(alert)}
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-            <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Detection Time
-              </p>
-              <p className="mt-1 font-semibold text-slate-950 dark:text-white">
-                {formatTimestamp(alert.trigger_timestamp ?? alert.event_start_timestamp ?? alert.created_at)}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p className="text-sm font-semibold text-slate-950 dark:text-white">
-            {alert.review_message || REQUIRED_REVIEW_NOTICE}
-          </p>
-          <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
-            Review status: {reviewStatusLabel(alert)}
-          </p>
-        </div>
-
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <dt className="font-semibold text-slate-950 dark:text-white">Trigger information</dt>
-            <dd className="mt-1 text-slate-700 dark:text-slate-200">{triggerTypeLabel(alert)} · Schema version {alert.schema_version ?? "legacy"}</dd>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <dt className="font-semibold text-slate-950 dark:text-white">Trusted school</dt>
-            <dd className="mt-1 text-slate-700 dark:text-slate-200">{schoolLabel(alert)}</dd>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <dt className="font-semibold text-slate-950 dark:text-white">Trusted device</dt>
-            <dd className="mt-1 text-slate-700 dark:text-slate-200">
-              {alert.device_display_name || alert.device_code || alert.device_id || "Device identity unavailable"}
-              {alert.device_code && alert.device_display_name ? ` · ${alert.device_code}` : ""}
-            </dd>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <dt className="font-semibold text-slate-950 dark:text-white">Delivery and push state</dt>
-            <dd className="mt-1 text-slate-700 dark:text-slate-200">Delivery: {deliveryStatusLabel(alert)} · Push: {pushStatusLabel(alert)}</dd>
-          </div>
-        </dl>
-
-        <section className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700" aria-labelledby="event-timeline-title">
-          <h2 id="event-timeline-title" className="text-sm font-semibold text-slate-950 dark:text-white">Event timeline</h2>
-          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-            <div><dt className="font-medium">Event start</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{alert.event_start_timestamp ? formatTimestamp(alert.event_start_timestamp) : "Not recorded"}</dd></div>
-            <div><dt className="font-medium">Trigger time</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{alert.trigger_timestamp ? formatTimestamp(alert.trigger_timestamp) : "Not recorded"}</dd></div>
-            <div><dt className="font-medium">Event end</dt><dd className="mt-1 text-slate-600 dark:text-slate-300">{alert.event_end_timestamp ? formatTimestamp(alert.event_end_timestamp) : "Not recorded"}</dd></div>
-          </dl>
+          )}
         </section>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <SeverityTag severity={alert.severity} />
+          <p className="text-body-lg text-ink">{alertReason(alert)}</p>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <ReviewState status={alert.status} outcome={alert.review_outcome} />
+          {alert.outside_school_hours && <OutsideHoursTag />}
+        </div>
+        <AcknowledgedBy alert={alert} className="mt-1" />
+
+        <p className="mt-3 text-body-lg text-ink">
+          <span className="font-semibold">{classroomLabel(alert)}</span>
+          <span className="num text-muted">
+            {" · "}
+            {formatTimestamp(alert.trigger_timestamp ?? alert.event_start_timestamp ?? alert.created_at)}
+          </span>
+        </p>
+
+        <section aria-labelledby="todo-title" className="mt-4">
+          <h2 id="todo-title" className="text-body-lg font-semibold text-ink">
+            What to do
+          </h2>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body text-ink">
+            {WHAT_TO_DO.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
+        </section>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {alert.status === "active" || alert.status === "unknown" ? (
+            <Button variant="primary" icon={Check} pending={pending} onClick={() => setAsking("resolved")}>
+              Mark handled
+            </Button>
+          ) : (
+            <Button icon={RotateCcw} disabled={pending} onClick={() => void changeStatus("active")}>
+              Move back to Needs review
+            </Button>
+          )}
+        </div>
+        {alert.status !== "active" && alert.review_note && (
+          <p className="mt-3 text-body text-ink">
+            <span className="text-muted">Review note: </span>
+            {alert.review_note}
+          </p>
+        )}
+        {asking && (
+          <ReviewOutcomeDialog
+            initialOutcome={alert.review_outcome}
+            pending={pending}
+            onCancel={() => setAsking(null)}
+            onSubmit={(outcome, note) => void changeStatus(asking, { outcome, note })}
+          />
+        )}
+        {(alert.status === "active" || alert.status === "unknown") && (
+          <div className="mt-4">
+            <Note>{SHORT_REVIEW_NOTICE}</Note>
+          </div>
+        )}
       </header>
 
-      <section className="mt-6" aria-label="Alert information">
-        <AlertEvidence alert={alert} defaultExpanded hideToggle />
-      </section>
-    </main>
+      {errorStatus !== null && (
+        <p role="status" className="mt-4 text-body text-muted">
+          The newest details couldn&apos;t be loaded. What you see came from the alert list a moment ago.
+        </p>
+      )}
+
+      <details className="group mt-6 rounded-panel border border-line">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-body-lg font-medium text-ink sm:px-5">
+          Technical details
+          <span aria-hidden="true" className="text-muted group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <div className="border-t border-line px-4 py-4 sm:px-5">
+          <AlertEvidence alert={alert} defaultExpanded hideToggle part="summary" hideTranscript />
+          <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+            <Detail label="Alert ID">
+              <span className="num">{alert.id}</span>
+            </Detail>
+            <Detail label="Event ID">
+              <span className="break-all">{alert.event_id ?? "Not recorded for this alert"}</span>
+            </Detail>
+            <Detail label="School">{schoolLabel(alert)}</Detail>
+            <Detail label="Device">
+              {alert.device_display_name || alert.device_code || alert.device_id || "Device not recorded"}
+              {alert.device_code && alert.device_display_name ? ` (${alert.device_code})` : ""}
+            </Detail>
+            <Detail label="What triggered it">
+              {triggerTypeLabel(alert)}, schema version {alert.schema_version ?? "legacy"}
+            </Detail>
+            <Detail label="Delivery and phone notifications">
+              Delivery: {deliveryStatusLabel(alert)}. Phone notification: {pushStatusLabel(alert)}.
+            </Detail>
+          </dl>
+          <section className="mt-5" aria-labelledby="event-timeline-title">
+            <h3 id="event-timeline-title" className="text-body font-semibold text-ink">
+              Event timeline
+            </h3>
+            <dl className="mt-2 grid gap-4 sm:grid-cols-3">
+              <Detail label="Sound started">
+                <span className="num">{timestamp(alert.event_start_timestamp)}</span>
+              </Detail>
+              <Detail label="Alert triggered">
+                <span className="num">{timestamp(alert.trigger_timestamp)}</span>
+              </Detail>
+              <Detail label="Sound ended">
+                <span className="num">{timestamp(alert.event_end_timestamp)}</span>
+              </Detail>
+            </dl>
+          </section>
+          <div className="mt-6 border-t border-line pt-5">
+            <AlertEvidence alert={alert} defaultExpanded hideToggle part="technical" />
+          </div>
+        </div>
+      </details>
+    </Page>
   );
 }

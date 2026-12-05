@@ -1,8 +1,11 @@
 import type {
   Classroom,
   ClassroomDeviceSummary,
+  ClassroomTeacher,
+  DeviceLifecycleStatus,
   DeviceRegistrationResult,
   EdgeDevice,
+  WifiConnectionStatus,
 } from "./types";
 
 export class MultiRoomContractError extends Error {
@@ -44,6 +47,22 @@ function nullableString(value: unknown): value is string | null {
 
 function nullableTimestamp(value: unknown): value is string | null {
   return value === null || isTimestamp(value);
+}
+
+function nullableWifiStatus(value: unknown): value is WifiConnectionStatus | null {
+  return value === null || value === "connected" || value === "disconnected";
+}
+
+const LIFECYCLE_STATUSES: readonly DeviceLifecycleStatus[] = [
+  "unclaimed",
+  "claimed",
+  "active",
+  "disabled",
+  "removed",
+];
+
+function isLifecycleStatus(value: unknown): value is DeviceLifecycleStatus {
+  return LIFECYCLE_STATUSES.includes(value as DeviceLifecycleStatus);
 }
 
 function parseClassroomDevice(
@@ -102,7 +121,20 @@ export function parseClassroomResponse(
     devices: value.devices.map((device, index) =>
       parseClassroomDevice(device, `devices[${index}]`, endpoint)
     ),
+    teachers: parseClassroomTeachers(value.teachers, endpoint),
   };
+}
+
+/** Older backends send no teachers: that is an empty list, not an error. */
+function parseClassroomTeachers(value: unknown, endpoint: string): ClassroomTeacher[] {
+  if (value === undefined) return [];
+  if (
+    !Array.isArray(value) ||
+    !value.every((item) => isRecord(item) && requiredString(item.id) && requiredString(item.email))
+  ) {
+    throw new MultiRoomContractError(endpoint, "classroom teachers do not match the schema");
+  }
+  return value.map((item) => ({ id: item.id, email: item.email }));
 }
 
 export function parseClassroomListResponse(
@@ -137,7 +169,13 @@ export function parseEdgeDeviceResponse(
     !isTimestamp(value.updated_at) ||
     !nullableTimestamp(value.last_seen_at) ||
     !nullableTimestamp(value.assigned_at) ||
-    !nullableTimestamp(value.key_rotated_at)
+    !nullableTimestamp(value.key_rotated_at) ||
+    (value.status !== undefined && !isLifecycleStatus(value.status)) ||
+    (value.claimed_at !== undefined && !nullableTimestamp(value.claimed_at)) ||
+    (value.activated_at !== undefined && !nullableTimestamp(value.activated_at)) ||
+    (value.wifi_status !== undefined && !nullableWifiStatus(value.wifi_status)) ||
+    (value.wifi_ssid !== undefined && !nullableString(value.wifi_ssid)) ||
+    (value.wifi_local_url !== undefined && !nullableString(value.wifi_local_url))
   ) {
     throw new MultiRoomContractError(
       endpoint,
@@ -168,6 +206,13 @@ export function parseEdgeDeviceResponse(
     last_seen_at: value.last_seen_at,
     assigned_at: value.assigned_at,
     key_rotated_at: value.key_rotated_at,
+    // QR setup fields, only when the backend sends them (older ones do not).
+    ...(value.status !== undefined ? { status: value.status } : {}),
+    ...(value.claimed_at !== undefined ? { claimed_at: value.claimed_at } : {}),
+    ...(value.activated_at !== undefined ? { activated_at: value.activated_at } : {}),
+    ...(value.wifi_status !== undefined ? { wifi_status: value.wifi_status } : {}),
+    ...(value.wifi_ssid !== undefined ? { wifi_ssid: value.wifi_ssid } : {}),
+    ...(value.wifi_local_url !== undefined ? { wifi_local_url: value.wifi_local_url } : {}),
   };
 }
 

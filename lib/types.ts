@@ -1,7 +1,8 @@
+import type { ReviewOutcome } from "./review-outcome";
 export type Severity = "high" | "medium" | "low";
 export type AlertSeverity = Severity | "unknown";
 export type CanonicalSeverity = "LOW" | "MEDIUM" | "HIGH";
-export type AlertStatus = "active" | "resolved" | "unknown";
+export type AlertStatus = "active" | "reviewed" | "resolved" | "unknown";
 export type AlertTriggerType = "KEYWORD" | "ACOUSTIC" | "TEST" | "UNKNOWN";
 export type DeliveryStatus = "stored" | "unknown";
 export type PushStatus =
@@ -50,18 +51,50 @@ export interface MatchedTerm {
   match_type: string;
 }
 
+/** A matched term the global dictionary does not hold: a school word, or kept as heard. */
+export interface UnlistedTerm {
+  term: string;
+  language: MonitoredTermLanguage | null;
+  match_type: string;
+  source: "school" | "unlisted";
+}
+
 export interface User {
   id: string;
   email: string;
   role: "admin" | "staff" | "counselor";
   school_id?: string | null;
   is_super_admin?: boolean;
+  must_change_password?: boolean;
+  /** Teachers only: the classrooms whose alerts they see and are pushed. */
+  classroom_ids?: string[];
+}
+
+export interface PasswordResetResult {
+  user: User;
+  /** Shown once to the administrator; the person changes it at next sign-in. */
+  temporary_password: string;
+}
+
+export interface School {
+  id: string;
+  name: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface LoginResponse {
   access_token: string;
   token_type: "bearer";
   user: User;
+}
+
+export interface AlertAcknowledger {
+  id: number | string;
+  /** The user's email: users have no display name. */
+  name: string;
+  role: string;
 }
 
 export interface Alert {
@@ -88,11 +121,15 @@ export interface Alert {
   device_identifier?: string | null;
   device_source?: EvidenceObject | null;
   status: AlertStatus;
+  review_outcome?: ReviewOutcome | null;
+  review_note?: string | null;
   created_at: string;
   event_start_timestamp?: string | null;
   event_end_timestamp?: string | null;
   trigger_timestamp?: string | null;
   test_mode: boolean;
+  /** Stored but not pushed: it happened outside the school's hours. */
+  outside_school_hours: boolean;
   delivery_status: DeliveryStatus;
   push_status: PushStatus;
   push_attempt_count?: number | null;
@@ -127,6 +164,15 @@ export interface Alert {
   language?: AlertLanguage | null;
   language_confidence?: number | null;
   matched_terms?: MatchedTerm[] | null;
+  unlisted_terms?: UnlistedTerm[] | null;
+  /** Possible but uncertain detection: stored, never pushed. */
+  needs_review?: boolean;
+  /** The edge flagged it for prompt action (threat, self-harm, repeated HIGH). */
+  action_needed?: boolean;
+  action_needed_reason?: string | null;
+  /** Who first moved it out of "active", and when. */
+  acknowledged_by?: AlertAcknowledger | null;
+  acknowledged_at?: string | null;
   hard_hits?: string[] | null;
   soft_hits?: string[] | null;
   duration_gate?: string | null;
@@ -145,6 +191,11 @@ export interface ClassroomDeviceSummary {
   is_active: boolean;
 }
 
+export interface ClassroomTeacher {
+  id: string;
+  email: string;
+}
+
 export interface Classroom {
   id: string;
   school_id: string;
@@ -154,9 +205,16 @@ export interface Classroom {
   created_at: string;
   updated_at: string;
   devices: ClassroomDeviceSummary[];
+  /** Teachers who see and are pushed this classroom's alerts. */
+  teachers: ClassroomTeacher[];
 }
 
 export type DeviceAssignmentState = "assigned" | "unassigned";
+
+/** QR setup lifecycle. unclaimed: ready to add; claimed: in a room, waiting for the box;
+ * active: the box holds its key; disabled: turned off; removed: needs a super-admin reset. */
+export type DeviceLifecycleStatus = "unclaimed" | "claimed" | "active" | "disabled" | "removed";
+export type WifiConnectionStatus = "connected" | "disconnected";
 
 export interface EdgeDevice {
   id: string;
@@ -173,6 +231,23 @@ export interface EdgeDevice {
   last_seen_at: string | null;
   assigned_at: string | null;
   key_rotated_at: string | null;
+  /** Absent from older backends; use lifecycleOf() from lib/device-setup. */
+  status?: DeviceLifecycleStatus;
+  claimed_at?: string | null;
+  activated_at?: string | null;
+  /** Non-secret status reported by the device heartbeat. */
+  wifi_status?: WifiConnectionStatus | null;
+  wifi_ssid?: string | null;
+  wifi_local_url?: string | null;
+}
+
+/** A box from POST /devices/provision or a reset: the codes are shown only once. */
+export interface ProvisionedBox {
+  device: EdgeDevice;
+  device_code: string;
+  claim_code: string;
+  box_secret: string;
+  qr_payload: string;
 }
 
 export interface ClassroomCreateRequest {
@@ -230,6 +305,12 @@ export interface AlertFilters {
   language?: AlertLanguage;
   severity?: string;
   duration_gate?: string;
+  status?: "active" | "reviewed" | "resolved";
+  needs_review?: boolean;
+  action_needed?: boolean;
+  /** ISO timestamps; date_to is exclusive. */
+  date_from?: string;
+  date_to?: string;
   skip?: number;
   limit?: number;
 }
@@ -282,16 +363,6 @@ export interface LogsStats {
   average_confidence?: number;
 }
 
-export interface Settings {
-  confidence_threshold_percent: number;
-  aggression_duration_threshold: number;
-}
-
-export interface SystemSettingsUpdate {
-  confidence_threshold: number;
-  aggression_duration_threshold: number;
-}
-
 export interface DictionaryEntry {
   term_id: number;
   slur_text: string;
@@ -304,32 +375,32 @@ export type AuditLogStatus = "SUCCESS" | "FAILURE";
 
 export interface AuditLog {
   id: string;
-  occurred_at: string | null;
-  actor_user_id: string | null;
-  actor_email: string | null;
-  actor_role: string | null;
-  action: string;
-  resource: string;
-  resource_id: string | null;
-  target: string | null;
-  status: AuditLogStatus | null;
-  description: string | null;
+  done_at: string | null;
+  done_by_user_id: string | null;
+  done_by_email: string | null;
+  done_by_role: string | null;
+  action_done: string;
+  affected_item_type: string;
+  affected_item_id: string | null;
+  affected_item_name: string | null;
+  result: AuditLogStatus | null;
+  details: string | null;
   ip_address: string | null;
-  user_agent: string | null;
+  browser_or_app: string | null;
   request_id: string | null;
-  metadata: Record<string, unknown> | null;
-  created_at: string | null;
+  extra_details: Record<string, unknown> | null;
+  saved_at: string | null;
 }
 
 export interface AuditLogFilters {
   page: number;
   page_size: number;
   search: string;
-  actor_email: string;
-  actor_role: string;
-  action: string;
-  resource: string;
-  status: AuditLogStatus | "";
+  done_by_email: string;
+  done_by_role: string;
+  action_done: string;
+  affected_item_type: string;
+  result: AuditLogStatus | "";
   date_from: string;
   date_to: string;
   sort_order: "asc" | "desc";
@@ -345,11 +416,9 @@ export interface AuditLogListResponse {
 
 export interface SystemSettings {
   setting_id: number;
-  confidence_threshold: number;
-  aggression_duration_threshold: number;
   device_status: "online" | "offline";
   last_heartbeat: string | null;
-  vosk_version: string;
+  stt_model_version: string;
   yamnet_version: string;
   last_ota_update?: string | null;
   updated_at?: string | null;
@@ -359,9 +428,13 @@ export interface SystemSettings {
 }
 
 export interface Report {
-  report_id: string;
+  report_id: string | number;
   generated_at: string;
   total_incidents: number;
+  date_from?: string;
+  date_to?: string;
+  generated_by_email?: string | null;
+  outcome_counts?: Record<string, number> | null;
 }
 
 export interface PiLog {
@@ -374,4 +447,37 @@ export interface PiLog {
 export interface SystemLogsResponse {
   lines: PiLog[];
   total: number;
+}
+
+export interface DeviceStatusItem {
+  id: string;
+  display_name: string;
+  device_code: string;
+  school_id: string | null;
+  school_name: string | null;
+  classroom_id: string | null;
+  classroom_name: string | null;
+  is_active: boolean;
+  status?: DeviceLifecycleStatus;
+  last_seen_at: string | null;
+  online: boolean;
+}
+
+export interface DeviceStatusResponse {
+  checked_at: string;
+  online_window_seconds: number;
+  devices: DeviceStatusItem[];
+}
+
+export interface SchoolSummaryCard {
+  id: string;
+  name: string;
+  is_active: boolean;
+  created_at: string;
+  alerts_needing_review: number;
+  high_today: number;
+  alerts_this_week: number;
+  devices_online: number;
+  devices_total: number;
+  users: { admin: number; counselor: number; staff: number };
 }

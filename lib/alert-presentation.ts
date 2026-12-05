@@ -2,10 +2,14 @@ import type {
   Alert,
   AlertSeverity,
   MatchedTerm,
+  MonitoredTermLanguage,
 } from "./types";
 
 export const REQUIRED_REVIEW_NOTICE =
   "Unverified possible-aggression alert. Human review required.";
+
+/** The short disclaimer shown on the alert detail page. */
+export const SHORT_REVIEW_NOTICE = "Automated alert, needs human review.";
 
 export const HUMAN_REVIEW_NOTE =
   "This transcript and acoustic evidence are automated indicators. Staff must review the surrounding context before taking action.";
@@ -27,13 +31,13 @@ export const UNAVAILABLE_SEVERITY_EVIDENCE_MESSAGE =
 export function severityLabel(severity: AlertSeverity): string {
   switch (severity) {
     case "high":
-      return "HIGH";
+      return "High";
     case "medium":
-      return "MEDIUM";
+      return "Medium";
     case "low":
-      return "LOW";
+      return "Low";
     default:
-      return "SEVERITY UNAVAILABLE";
+      return "Severity unavailable";
   }
 }
 
@@ -76,9 +80,14 @@ export function alertStatusLabel(): string {
 }
 
 export function reviewStatusLabel(alert: Alert): string {
-  if (alert.status === "resolved") return "Marked resolved";
-  if (alert.status === "active") return "Awaiting review";
+  if (alert.status === "resolved" || alert.status === "reviewed") return "Handled";
+  if (alert.status === "active") return "Needs review";
   return "Review status unavailable";
+}
+
+/** An alert needs review until someone marks it reviewed or resolved. */
+export function needsReview(alert: Alert): boolean {
+  return alert.status === "active";
 }
 
 export function isTestAlert(alert: Alert): boolean {
@@ -113,7 +122,7 @@ export function monitoredTermCount(alert: Alert): number {
     return alert.monitored_word_occurrences.length;
   }
   if (alert.monitored_terms.length > 0) return alert.monitored_terms.length;
-  return uniqueMatchedTerms(alert.matched_terms).length || (alert.detected_words ?? []).length;
+  return alertTerms(alert).length || (alert.detected_words ?? []).length;
 }
 
 export function monitoredTermSummary(alert: Alert): string {
@@ -163,6 +172,40 @@ export function uniqueMatchedTerms(
     seen.add(key);
     return true;
   });
+}
+
+export interface DisplayTerm {
+  term: string;
+  language: MonitoredTermLanguage | null;
+  match_type: string;
+  /** global: in the dictionary; school: this school's word; unlisted: kept as heard. */
+  source: "global" | "school" | "unlisted";
+}
+
+/** Every term the device matched: dictionary terms, then school words and unlisted ones. */
+export function alertTerms(alert: Alert): DisplayTerm[] {
+  const terms: DisplayTerm[] = [
+    ...uniqueMatchedTerms(alert.matched_terms).map((term) => ({
+      term: term.term,
+      language: term.language,
+      match_type: term.match_type,
+      source: "global" as const,
+    })),
+    ...(alert.unlisted_terms ?? []),
+  ];
+  const seen = new Set<string>();
+  return terms.filter((term) => {
+    const key = [term.term.toLocaleLowerCase(), term.match_type].join("\u0000");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function termSourceLabel(source: DisplayTerm["source"]): string | null {
+  if (source === "school") return "School word";
+  if (source === "unlisted") return "Not in the word list";
+  return null;
 }
 
 export function exactTranscript(alert: Alert): string {
@@ -244,10 +287,79 @@ export function termCategoryEvidenceLabel(category: string): string {
   return TERM_CATEGORY_LABELS[category] ?? readableMachineKey(category);
 }
 
+const EVIDENCE_VALUE_LABELS: Record<string, string> = {
+  supporting_only: "Supporting sign only",
+  primary_trigger: "Main reason for the alert",
+  sent_before_ai_check: "Sent right away (threat)",
+  lowered_one_level: "lowered one level",
+  one_level_total: "raised the level by one step at most",
+};
+
+/** A stored evidence value in plain words: known machine values mapped, the rest de-snaked. */
+export function plainEvidenceValue(value: string): string {
+  const known = EVIDENCE_VALUE_LABELS[value.trim()];
+  if (known) return known;
+  if (value === "true") return "Yes";
+  if (value === "false") return "No";
+  return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(value) ? readableMachineKey(value) : value;
+}
+
+function sentenceCase(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
+/** "prefix:value" evidence from the device, in plain words ("Loud (12 dB above room noise)"). */
 export function supportingEvidenceLabel(evidence: string): string {
-  return (
-    SUPPORTING_EVIDENCE_LABELS[evidence] ?? readableMachineKey(evidence)
-  );
+  const known = SUPPORTING_EVIDENCE_LABELS[evidence];
+  if (known) return known;
+  const [key, ...rest] = evidence.split(":");
+  const value = rest.join(":").trim();
+  const yes = value === "true";
+  switch (key) {
+    case "action_needed":
+      return yes ? "Needs action" : "Does not need action";
+    case "action_needed_reason":
+      return value ? `Why it needs action: ${value}` : "Needs action";
+    case "needs_review":
+      return yes ? "Uncertain, needs checking" : "Clear detection";
+    case "semantic_pending":
+      return plainEvidenceValue(value);
+    case "loudness": {
+      const [level, floor] = rest;
+      const db = floor?.match(/^(-?\d+(?:\.\d+)?)db_above_floor$/i)?.[1];
+      const label = sentenceCase(readableMachineKey(level ?? "loud").toLowerCase());
+      return db ? `${label} (${Math.round(Number(db))} dB above room noise)` : label;
+    }
+    case "semantic_label":
+      return `Meaning check: ${readableMachineKey(value).toLowerCase()}`;
+    case "semantic_confidence": {
+      const n = Number(value);
+      return Number.isFinite(n) ? `Meaning check confidence: ${Math.round(n * 100)}%` : "Meaning check confidence recorded";
+    }
+    case "semantic_targeted":
+      return yes ? "Aimed at someone" : "Not aimed at anyone";
+    case "semantic_banter":
+      return yes ? "Sounded like joking" : "Did not sound like joking";
+    case "semantic_repeated":
+      return yes ? "Said more than once" : "Said once";
+    case "semantic_reason":
+      return `Meaning check: ${value}`;
+    case "semantic_model":
+      return "Meaning check ran on the device";
+    case "semantic_fallback":
+      return "Meaning check unavailable, the word list was used";
+    case "media_playing":
+      return `Video or music was playing, ${plainEvidenceValue(value)}`;
+    case "loudness_capped":
+      return `Loudness ${plainEvidenceValue(value)}`;
+    case "yamnet": {
+      const [label, score] = rest;
+      const pct = Number(score);
+      return `Sound type: ${label ?? "unknown"}${Number.isFinite(pct) ? ` (${Math.round(pct * 100)}%)` : ""}`;
+    }
+    default:
+      return rest.length > 0 ? `${readableMachineKey(key)}: ${plainEvidenceValue(value)}` : readableMachineKey(evidence);
+  }
 }
 
 export function localDateKey(value: Date): string {
@@ -256,3 +368,128 @@ export function localDateKey(value: Date): string {
   const day = String(value.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+/**
+ * The words the device heard that made this alert, for the inbox. Matched dictionary
+ * terms first, then finalized monitored terms, then raw detected words; deduplicated
+ * case-insensitively without changing the original spelling.
+ */
+export function wordsHeard(alert: Alert, limit = 4): string[] {
+  const candidates = [
+    ...alertTerms(alert).map((term) => term.term),
+    ...alert.monitored_terms.filter((term): term is string => typeof term === "string"),
+    ...(alert.detected_words ?? []),
+  ];
+  const seen = new Set<string>();
+  const words: string[] = [];
+  for (const word of candidates) {
+    const trimmed = word.trim();
+    const key = trimmed.toLocaleLowerCase();
+    if (!trimmed || seen.has(key)) continue;
+    seen.add(key);
+    words.push(trimmed);
+    if (words.length === limit) break;
+  }
+  return words;
+}
+
+/** What to show when no words were recorded: why the device flagged it, in plain words. */
+export function noWordsReason(alert: Alert): string {
+  if (alert.trigger_type === "ACOUSTIC") return "Raised voices or a loud sound";
+  return "No words recorded";
+}
+
+/** A transcript piece; `match` marks a monitored term to highlight. */
+export interface TranscriptPart {
+  text: string;
+  match: boolean;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Splits text into plain and matched parts (case-insensitive, longest term first). */
+export function highlightTerms(text: string, terms: string[]): TranscriptPart[] {
+  const unique = [...new Set(terms.map((term) => term.trim()).filter(Boolean))].sort(
+    (a, b) => b.length - a.length
+  );
+  if (!text || unique.length === 0) return text ? [{ text, match: false }] : [];
+  const pattern = new RegExp(`(${unique.map(escapeRegExp).join("|")})`, "giu");
+  return text
+    .split(pattern)
+    .filter((part) => part !== "")
+    .map((part) => ({
+      text: part,
+      match: unique.some((term) => term.toLocaleLowerCase() === part.toLocaleLowerCase()),
+    }));
+}
+
+/**
+ * A short quote of the transcript for the list: up to `maxLength` characters, shifted so the
+ * first matched term is visible, with an ellipsis where text was cut. Null without a transcript.
+ */
+export function transcriptSnippet(alert: Alert, maxLength = 80): string | null {
+  const transcript = storedTranscript(alert)?.replace(/\s+/g, " ").trim();
+  if (!transcript) return null;
+  if (transcript.length <= maxLength) return transcript;
+  const lower = transcript.toLocaleLowerCase();
+  const firstMatch = wordsHeard(alert, 12)
+    .map((term) => lower.indexOf(term.toLocaleLowerCase()))
+    .filter((index) => index >= 0)
+    .sort((a, b) => a - b)[0];
+  let start = firstMatch !== undefined && firstMatch > maxLength - 30 ? firstMatch - 20 : 0;
+  start = Math.max(0, Math.min(start, transcript.length - maxLength));
+  const end = start + maxLength;
+  return `${start > 0 ? "…" : ""}${transcript.slice(start, end).trim()}${end < transcript.length ? "…" : ""}`;
+}
+
+const REASON_CATEGORIES: Array<[RegExp, string]> = [
+  // "threat_or_self_harm_term" names both: it reads as a threat unless a pure self-harm key is present.
+  [/^(?!.*threat).*self[_-]?harm/, "Words about hurting oneself"],
+  [/threat|violen/, "Threat to hurt someone"],
+  [/body|appearance/, "Comment about someone's looks"],
+  [/academic/, "Put-down about someone's schoolwork"],
+  [/taunt|insult|slur|curse|profan|shaming/, "Insult"],
+];
+
+function evidenceFlag(evidence: Alert["direct_address_evidence"]): boolean {
+  if (!evidence) return false;
+  return ["detected", "present", "is_direct", "direct"].some((key) => evidence[key] === true);
+}
+
+/** One plain-language line on why the alert was raised, built from the alert's own fields. */
+export function alertReason(alert: Alert): string {
+  if (isTestAlert(alert)) return "Test alert sent to check the system";
+  const keys = [
+    ...(alert.categories ?? []),
+    ...Object.keys(alert.severity_evidence?.term_categories ?? {}),
+    ...alert.severity_reasons,
+    ...(alert.severity_evidence?.reasons ?? []),
+  ].map((key) => key.toLowerCase());
+  const what =
+    REASON_CATEGORIES.find(([pattern]) => keys.some((key) => pattern.test(key)))?.[1] ??
+    (alert.trigger_type === "ACOUSTIC"
+      ? "Raised voices or a loud sound"
+      : wordsHeard(alert).length > 0
+        ? "Hurtful or worrying words"
+        : "Possible classroom concern");
+
+  const details: string[] = [];
+  if (evidenceFlag(alert.direct_address_evidence)) details.push("aimed at someone");
+  const tone = (alert.emotion ?? "").toLowerCase();
+  if (/angry|anger|aggress|hostile/.test(tone)) details.push("said in an angry tone");
+  else if (alert.trigger_type === "KEYWORD" && alert.acoustic_trigger_evidence) details.push("said in a loud tone");
+  const repeats = alert.repetition_evidence?.count;
+  if (typeof repeats === "number" && repeats > 1) details.push(`repeated ${repeats} times`);
+
+  if (details.length === 0) return what;
+  const [first, ...rest] = details;
+  return `${what} ${first}${rest.length ? `, ${rest.join(", ")}` : ""}`;
+}
+
+export const WHAT_TO_DO = [
+  "Check on the students involved.",
+  "Talk to them privately.",
+  "Refer to the counselor if it repeats or is a threat.",
+] as const;
