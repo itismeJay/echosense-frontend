@@ -22,9 +22,28 @@ export type ForbiddenKind =
   | "super_admin_required"
   | "no_permission";
 
+/** The backend's structured error: {"detail": {"code": "...", "message": "..."}}. */
+export function errorCodeOf(detail: unknown): string | null {
+  if (typeof detail === "string") return detail;
+  if (typeof detail === "object" && detail !== null && !Array.isArray(detail)) {
+    const code = (detail as Record<string, unknown>).code;
+    if (typeof code === "string") return code;
+  }
+  return null;
+}
+
+export function errorMessageOf(detail: unknown): string | null {
+  if (typeof detail === "object" && detail !== null && !Array.isArray(detail)) {
+    const message = (detail as Record<string, unknown>).message;
+    if (typeof message === "string" && message.trim()) return message.trim().slice(0, 300);
+  }
+  return null;
+}
+
 export function classifyForbiddenDetail(detail: unknown): ForbiddenKind {
-  if (detail === PASSWORD_CHANGE_REQUIRED) return "password_change_required";
-  if (detail === SCHOOL_INACTIVE) return "school_inactive";
+  const code = errorCodeOf(detail)?.toLowerCase();
+  if (code === PASSWORD_CHANGE_REQUIRED) return "password_change_required";
+  if (code === SCHOOL_INACTIVE) return "school_inactive";
   if (detail === SUPER_ADMIN_REQUIRED) return "super_admin_required";
   return "no_permission";
 }

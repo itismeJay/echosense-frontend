@@ -6,6 +6,8 @@ export default function ToasterClient() {
   return (
     <Toaster
       position="bottom-right"
+      // Top toasts (live notifications) sit below the 56px top bar, clear of the bell.
+      containerStyle={{ top: 64 }}
       toastOptions={{
         style: {
           background: "var(--bg)",

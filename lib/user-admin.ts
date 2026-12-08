@@ -13,15 +13,14 @@ export const NEW_USER_ROLE_OPTIONS: ReadonlyArray<{ value: NewUserRole; label: s
 
 export interface NewUserForm {
   email: string;
-  password: string;
   role: NewUserRole;
   /** The school a super admin has entered; empty for a school admin. */
   schoolId: string;
 }
 
+/** No password: the backend makes a temporary one and emails it with the activation link. */
 export interface NewUserPayload {
   email: string;
-  password: string;
   role: NewUserRole;
   school_id?: string;
   is_super_admin: false;
@@ -40,16 +39,10 @@ export function buildNewUserPayload(
   if (!/^[^@\s]+@[^@\s]+\.[^@\s.]+$/.test(email)) {
     return { error: "Enter a valid email address." };
   }
-  if (form.password.length < 8) {
-    return { error: "The temporary password must be at least 8 characters." };
-  }
-  if (new TextEncoder().encode(form.password).length > 72) {
-    return { error: "The temporary password must be at most 72 bytes." };
-  }
   if (!NEW_USER_ROLE_OPTIONS.some((option) => option.value === form.role)) {
     return { error: "Choose a role for this account." };
   }
-  const base = { email, password: form.password, role: form.role, is_super_admin: false as const };
+  const base = { email, role: form.role, is_super_admin: false as const };
   if (!creatorIsSuperAdmin) return { payload: base };
   if (!form.schoolId) return { error: "Enter a school from All schools before adding people." };
   return { payload: { ...base, school_id: form.schoolId } };
@@ -79,6 +72,44 @@ export function userCreateErrorMessage(status: number, detail: string): string {
     return "Please check the information you entered.";
   }
   return "We couldn’t create the user account.";
+}
+
+// --- Account state and welcome email (People) ---------------------------------------
+
+export type AccountState = "unverified" | "pending" | "active";
+
+/** Email not verified → Pending first login (still on the temporary password) → Active. */
+export function accountState(person: {
+  email_verified?: boolean | null;
+  is_email_verified?: boolean | null;
+  must_change_password?: boolean;
+}): AccountState {
+  const verified = person.email_verified ?? person.is_email_verified;
+  if (verified === false) return "unverified";
+  if (person.must_change_password) return "pending";
+  return "active";
+}
+
+export const ACCOUNT_STATE_LABELS: Record<AccountState, string> = {
+  unverified: "Email not verified",
+  pending: "Pending first login",
+  active: "Active",
+};
+
+/** Resend welcome: same people an admin may reset, and only until they have signed in. */
+export function canResendWelcome(
+  actor: Pick<PersonLike, "id" | "role"> | null | undefined,
+  person: PersonLike & Parameters<typeof accountState>[0]
+): boolean {
+  return canResetPassword(actor, person) && accountState(person) !== "active";
+}
+
+export function resendWelcomeErrorMessage(status: number, message: string): string {
+  if (status === 403) return "Your account can't resend this person's welcome email.";
+  if (status === 404) return "This person no longer has an account. The list has been refreshed.";
+  if (status === 409 || status === 400) return message || "This person has already activated their account.";
+  if (status === 429) return "A welcome email was sent a moment ago. Wait a few minutes, then try again.";
+  return "The welcome email wasn't sent. Try again.";
 }
 
 // --- Rooms and password reset (People) ---------------------------------------------

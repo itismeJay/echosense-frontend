@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import AlertsProvider from "@/lib/AlertsProvider";
+import NotificationsProvider from "@/lib/NotificationsProvider";
 import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import NoAccess from "@/components/NoAccess";
@@ -78,7 +79,9 @@ function AppShell({ children }: { children: React.ReactNode }) {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <AlertsProvider>
-      <AppShell>{children}</AppShell>
+      <NotificationsProvider>
+        <AppShell>{children}</AppShell>
+      </NotificationsProvider>
     </AlertsProvider>
   );
 }

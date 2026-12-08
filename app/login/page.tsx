@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import AuthShell from "@/components/AuthShell";
@@ -60,9 +61,14 @@ export default function LoginPage() {
           />
         </div>
         <div>
-          <label htmlFor="password" className={labelClass}>
-            Password
-          </label>
+          <div className="flex items-baseline justify-between gap-4">
+            <label htmlFor="password" className={labelClass}>
+              Password
+            </label>
+            <Link href="/forgot-password" className="text-body font-medium text-link underline-offset-4 hover:underline">
+              Forgot password?
+            </Link>
+          </div>
           <div className="relative">
             <input
               id="password"

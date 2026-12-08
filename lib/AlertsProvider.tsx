@@ -8,7 +8,6 @@ import React, {
   useRef,
   useCallback,
 } from "react";
-import toast from "react-hot-toast";
 import type { Alert, LogsStats } from "./types";
 import {
   ApiError,
@@ -130,16 +129,8 @@ export default function AlertsProvider({
         newAlerts.forEach((alert) => seenAlertIdsRef.current?.add(alert.id));
         const latestHigh = newlyObserved.find((alert) => alert.severity === "high");
         if (latestHigh) {
+          // The in-app toast comes from the live notification stream (NotificationsProvider).
           showAlertBrowserNotification(latestHigh);
-          if (latestHigh.test_mode || latestHigh.trigger_type === "TEST") {
-            toast(`Test alert (not a real incident) in ${latestHigh.classroom_name || latestHigh.location}`, {
-              duration: 6000,
-            });
-          } else {
-            toast(`New High alert in ${latestHigh.classroom_name || latestHigh.location}. It needs review.`, {
-              duration: 8000,
-            });
-          }
           setFlashKey((k) => k + 1);
         }
       }

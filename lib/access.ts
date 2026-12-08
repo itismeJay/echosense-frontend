@@ -21,6 +21,7 @@ export const ROUTE_ACCESS: ReadonlyArray<{ prefix: string; roles: readonly Acces
   { prefix: "/alerts", roles: EVERYONE },
   { prefix: "/alert", roles: EVERYONE },
   { prefix: "/profile", roles: EVERYONE },
+  { prefix: "/notifications", roles: EVERYONE },
   { prefix: "/change-password", roles: EVERYONE },
   { prefix: NO_ACCESS_PATH, roles: EVERYONE },
   { prefix: "/reports", roles: EVERYONE },
