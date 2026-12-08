@@ -141,7 +141,7 @@ export default function NotificationsProvider({ children }: { children: React.Re
     let attempt = 0;
 
     const showToast = (item: AppNotification) => {
-      const urgent = notificationKind(item.type, item.title) === "urgent";
+      const urgent = notificationKind(item) === "urgent";
       toast.custom(
         (t) => (
           <NotificationToast

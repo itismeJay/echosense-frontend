@@ -81,11 +81,9 @@ export type AccountState = "unverified" | "pending" | "active";
 /** Email not verified → Pending first login (still on the temporary password) → Active. */
 export function accountState(person: {
   email_verified?: boolean | null;
-  is_email_verified?: boolean | null;
   must_change_password?: boolean;
 }): AccountState {
-  const verified = person.email_verified ?? person.is_email_verified;
-  if (verified === false) return "unverified";
+  if (person.email_verified === false) return "unverified";
   if (person.must_change_password) return "pending";
   return "active";
 }

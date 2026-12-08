@@ -5,6 +5,8 @@ import type { Toast } from "react-hot-toast";
 import { formatRelative } from "@/lib/format";
 import { notificationKind, type AppNotification } from "@/lib/notification-feed";
 
+type KindInput = Pick<AppNotification, "type" | "severity" | "action_needed">;
+
 const KIND_STYLE = {
   urgent: { icon: AlertTriangle, tile: "bg-sev-high-bg text-sev-high" },
   alert: { icon: Bell, tile: "bg-sev-medium-bg text-sev-medium" },
@@ -12,8 +14,8 @@ const KIND_STYLE = {
   system: { icon: Info, tile: "bg-surface text-muted" },
 } as const;
 
-export function NotificationIcon({ type, title }: { type: string; title?: string }) {
-  const { icon: Icon, tile } = KIND_STYLE[notificationKind(type, title)];
+export function NotificationIcon({ item }: { item: KindInput }) {
+  const { icon: Icon, tile } = KIND_STYLE[notificationKind(item)];
   return (
     <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control ${tile}`}>
       <Icon className="h-4 w-4" />
@@ -25,7 +27,7 @@ export function NotificationIcon({ type, title }: { type: string; title?: string
 export function NotificationSummary({ item }: { item: AppNotification }) {
   return (
     <span className="flex min-w-0 flex-1 items-start gap-3">
-      <NotificationIcon type={item.type} title={item.title} />
+      <NotificationIcon item={item} />
       <span className="min-w-0 flex-1">
         <span className="flex items-start gap-2">
           <span className={`min-w-0 flex-1 text-body ${item.is_read ? "text-ink" : "font-semibold text-ink"}`}>
@@ -58,7 +60,7 @@ export function NotificationToast({
   onOpen: () => void;
   onDismiss: () => void;
 }) {
-  const urgent = notificationKind(item.type, item.title) === "urgent";
+  const urgent = notificationKind(item) === "urgent";
   return (
     <div
       role={urgent ? "alert" : "status"}
@@ -71,7 +73,7 @@ export function NotificationToast({
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-start gap-3 rounded-panel p-3 text-left"
       >
-        <NotificationIcon type={item.type} title={item.title} />
+        <NotificationIcon item={item} />
         <span className="min-w-0 flex-1">
           {urgent && <span className="block text-small font-semibold text-sev-high">Urgent</span>}
           <span className="block text-body font-semibold text-ink">{item.title}</span>

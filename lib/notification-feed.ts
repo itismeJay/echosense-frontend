@@ -8,6 +8,9 @@ export interface AppNotification {
   body: string;
   link: string | null;
   alert_id: number | string | null;
+  /** The alert's level ("high" | "medium" | "low"), for alert notifications only. */
+  severity: string | null;
+  action_needed: boolean;
   is_read: boolean;
   created_at: string;
 }
@@ -40,6 +43,8 @@ export function parseNotification(value: unknown): AppNotification | null {
     body: text(value.body),
     link: typeof value.link === "string" && value.link ? value.link : null,
     alert_id: typeof alertId === "number" || typeof alertId === "string" ? alertId : null,
+    severity: typeof value.severity === "string" && value.severity ? value.severity.toLowerCase() : null,
+    action_needed: value.action_needed === true,
     is_read: value.is_read === true,
     created_at: value.created_at,
   };
@@ -67,14 +72,12 @@ export function badgeLabel(unread: number): string {
   return unread > 99 ? "99+" : String(unread);
 }
 
-/**
- * High and "Action needed" alerts are urgent. The backend's alert_new row carries the
- * level only in its title ("High alert in …", "Action needed alert in …").
- */
-export function notificationKind(type: string, title = ""): NotificationKind {
-  const t = type.toLowerCase();
-  if (/high|action_needed|urgent/.test(t)) return "urgent";
-  if (t.startsWith("alert") && t !== "alert_reviewed" && /^(high|action needed)\b/i.test(title.trim())) return "urgent";
+/** High and "Action needed" alerts are urgent, from the row's severity and action_needed. */
+export function notificationKind(
+  item: Pick<AppNotification, "type" | "severity" | "action_needed">
+): NotificationKind {
+  if (item.action_needed || item.severity === "high") return "urgent";
+  const t = item.type.toLowerCase();
   if (/alert|medium|low|watch|review/.test(t)) return "alert";
   if (/account|password|welcome|email|user_created/.test(t)) return "account";
   return "system";

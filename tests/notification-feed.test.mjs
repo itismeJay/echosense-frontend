@@ -18,12 +18,15 @@ const row = {
   body: "Possible teasing",
   link: "/alerts/42",
   alert_id: 42,
+  severity: "MEDIUM",
+  action_needed: false,
   is_read: false,
   created_at: "2026-12-07T09:00:00Z",
 };
 
 test("parses a notification row and a page", () => {
-  assert.deepEqual(parseNotification(row), { ...row, id: "7" });
+  assert.deepEqual(parseNotification(row), { ...row, id: "7", severity: "medium" });
+  assert.equal(parseNotification({ id: 2, created_at: "2026-12-07T09:00:00Z" }).severity, null);
   assert.equal(parseNotification({ id: 1 }), null);
   const page = parseNotificationPage({ items: [row, { bad: true }], total: 3, unread_count: 2 });
   assert.equal(page.items.length, 1);
@@ -40,15 +43,14 @@ test("badge caps at 99+ and hides at zero", () => {
   assert.equal(badgeLabel(100), "99+");
 });
 
-test("high and action-needed notifications are urgent", () => {
-  assert.equal(notificationKind("alert_high"), "urgent");
-  assert.equal(notificationKind("room_action_needed"), "urgent");
-  assert.equal(notificationKind("alert_medium"), "alert");
-  assert.equal(notificationKind("welcome"), "account");
-  assert.equal(notificationKind("alert_new", "High alert in Grade 6 Rizal"), "urgent");
-  assert.equal(notificationKind("alert_new", "Action needed alert in Library"), "urgent");
-  assert.equal(notificationKind("alert_new", "Medium alert in Library"), "alert");
-  assert.equal(notificationKind("password_changed"), "account");
+test("urgency comes from severity and action_needed, not the title", () => {
+  const n = (over) => ({ type: "alert_new", severity: null, action_needed: false, ...over });
+  assert.equal(notificationKind(n({ severity: "high" })), "urgent");
+  assert.equal(notificationKind(n({ severity: "medium", action_needed: true })), "urgent");
+  assert.equal(notificationKind(n({ severity: "medium" })), "alert");
+  assert.equal(notificationKind({ ...n({ severity: "medium" }), title: "High alert in Library" }), "alert");
+  assert.equal(notificationKind(n({ type: "password_changed" })), "account");
+  assert.equal(notificationKind(n({ type: "classrooms_changed" })), "system");
 });
 
 test("links stay on this site", () => {
