@@ -38,7 +38,6 @@ import {
   CONTACT_EMAIL,
   DASHBOARD_PATH,
   DEMO_VIDEO_URL,
-  GITHUB_REPOS,
   GROUP_NO,
   NAV_LINKS,
   PROJECT_TITLE,
@@ -57,7 +56,7 @@ const SECTION_BODY = `${CONTAINER} py-20 sm:py-28`;
 const EXTERNAL = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 const OBJECTIVES = [
-  "Detect possible bullying and verbal aggression in classroom speech in Bisaya, Tagalog and English, from the words used and the tone of voice.",
+  "Detect possible bullying and verbal aggression in classroom speech in Bisaya, Tagalog and English, from the words used, with the tone of voice as context for how serious an alert is.",
   "Notify the right teacher, guidance counselor and school administrator within seconds, on the web dashboard and the mobile app.",
   "Give staff a review workflow and daily, weekly and monthly reports that support the school's anti-bullying records (RA 10627).",
   "Protect privacy: analyze audio on the device and never send or store recordings.",
@@ -77,7 +76,7 @@ const STEPS = [
   },
   {
     title: "Understands",
-    text: "It checks the words used, whether they are aimed at someone, and the tone of voice, and gives a reason for every alert.",
+    text: "It checks the words used and whether they are aimed at someone. The tone of voice then raises or lowers how serious the alert is, and every alert gives its reason.",
     Illustration: UnderstandsIllustration,
   },
   {
@@ -89,7 +88,7 @@ const STEPS = [
 
 const FEATURES: { title: string; text: string; Icon: LucideIcon }[] = [
   { Icon: Bell, title: "Real-time alerts and notifications", text: "Alerts stream to the dashboard over server-sent events, with a live bell, toasts and a notifications page." },
-  { Icon: Cpu, title: "EchoSense box", text: "A Raspberry Pi 5 with a USB microphone detects concerning Bisaya, Tagalog and English speech and an aggressive voice tone." },
+  { Icon: Cpu, title: "EchoSense box", text: "A Raspberry Pi 5 with a USB microphone detects concerning Bisaya, Tagalog and English speech. The tone of voice is context: it raises or lowers the alert's severity, and never triggers an alert on its own." },
   { Icon: Users, title: "Role-based views", text: "Teachers see their own rooms; counselors and administrators see the whole school; a super admin manages every school." },
   { Icon: FileBarChart, title: "Daily, weekly and monthly reports", text: "Preview a report for any period and classroom, then download it as PDF or Excel, or print it." },
   { Icon: QrCode, title: "QR box setup and Wi-Fi setup", text: "Add a box by scanning its QR label with the laptop camera, then connect it to the school Wi-Fi." },
@@ -491,7 +490,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="dark bg-bg text-ink">
-        <div className={`${CONTAINER} grid gap-10 py-14 md:grid-cols-[1.2fr_1fr_1fr]`}>
+        <div className={`${CONTAINER} grid gap-10 py-14 md:grid-cols-[1.2fr_1fr]`}>
           <div>
             <p className="flex items-center gap-2.5">
               <LogoMark />
@@ -523,18 +522,6 @@ export default function LandingPage() {
               ))}
             </ul>
           </nav>
-          <div>
-            <h2 className="text-body font-semibold text-ink">Source code</h2>
-            <ul className="mt-3 text-body">
-              {GITHUB_REPOS.map((repo) => (
-                <li key={repo.name}>
-                  <a href={repo.url} {...EXTERNAL} className="inline-flex min-h-9 items-center text-muted hover:text-ink">
-                    {repo.label} on GitHub
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
         </div>
         <div className={`${CONTAINER} border-t border-line py-6 text-body text-muted`}>
           <p>© 2026 EchoSense. All rights reserved.</p>

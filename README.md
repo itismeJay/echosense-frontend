@@ -1,8 +1,8 @@
 # EchoSense — Web Dashboard and Landing Page
 
 EchoSense helps schools notice possible bullying and verbal aggression in the classroom. A small listening box
-(Raspberry Pi 5 + USB microphone) detects concerning Bisaya, Tagalog and English speech and an aggressive voice
-tone, analyzes the audio on the device, and sends a short alert — never a recording. Teachers, guidance counselors
+(Raspberry Pi 5 + USB microphone) detects concerning Bisaya, Tagalog and English speech, uses the tone of voice as
+context that raises or lowers an alert's severity, analyzes the audio on the device, and sends a short alert — never a recording. Teachers, guidance counselors
 and school administrators review alerts on this web dashboard and on the Android app.
 
 Alerts are possible, unverified signals. A person always reviews them and decides what happened.
@@ -14,7 +14,7 @@ Alerts are possible, unverified signals. A person always reviews them and decide
 
 | Repository | Purpose |
 | --- | --- |
-| [echosense-edge](https://github.com/itismeJay/echosense-edge) | Software on the classroom box: listens, detects concerning speech and tone, sends alerts. |
+| [echosense-edge](https://github.com/itismeJay/echosense-edge) | Software on the classroom box: listens, detects concerning speech (tone adjusts severity), sends alerts. |
 | [echosense-backend](https://github.com/itismeJay/echosense-backend) | FastAPI backend: accounts, schools, devices, alerts, notifications, reports and audit logs. |
 | [echosense-frontend](https://github.com/itismeJay/echosense-frontend) | This repo: the public landing page and the web dashboard (Next.js). |
 | [echosense-mobile](https://github.com/itismeJay/echosense-mobile) | Android app (Expo / React Native) with push notifications for staff. |

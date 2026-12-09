@@ -11,7 +11,7 @@ export const APK_SIZE = ""; // TODO: APK file size
 export const DEMO_VIDEO_URL = ""; // TODO: demo video link
 /** Link to the user manual PDF. */
 export const USER_MANUAL_URL = ""; // TODO: user manual link
-export const CONTACT_EMAIL = ""; // TODO: contact email
+export const CONTACT_EMAIL = "itsmerbjaysalamanes@gmail.com";
 
 export const PROJECT_TITLE = ""; // TODO: official capstone title
 export const GROUP_NO = ""; // TODO: group number
@@ -30,13 +30,6 @@ export const ANDROID_MINIMUM = "Android 7.0 (API 24) or later";
 
 export const DASHBOARD_PATH = "/login";
 export const SITE_URL = "https://echosense-frontend.vercel.app";
-
-export const GITHUB_REPOS = [
-  { name: "echosense-edge", label: "Edge box (Raspberry Pi)", url: "https://github.com/itismeJay/echosense-edge" },
-  { name: "echosense-backend", label: "Backend API", url: "https://github.com/itismeJay/echosense-backend" },
-  { name: "echosense-frontend", label: "Web dashboard", url: "https://github.com/itismeJay/echosense-frontend" },
-  { name: "echosense-mobile", label: "Mobile app", url: "https://github.com/itismeJay/echosense-mobile" },
-] as const;
 
 /** Anchor nav, in page order. Each id is a section on the landing page. */
 export const NAV_LINKS = [

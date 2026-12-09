@@ -91,7 +91,7 @@ test("features: an icon card for every required capability", () => {
   assert.match(features, /<Icon className="h-5 w-5" aria-hidden="true" \/>/);
   for (const phrase of [
     /server-sent events/,
-    /Raspberry Pi 5 with a USB microphone detects concerning Bisaya, Tagalog and English speech and an aggressive voice tone/,
+    /Raspberry Pi 5 with a USB microphone detects concerning Bisaya, Tagalog and English speech\. The tone of voice is context: it raises or lowers the alert's severity, and never triggers an alert on its own/,
     /Role-based views/,
     /Daily, weekly and monthly reports/,
     /QR box setup and Wi-Fi setup/,
@@ -203,18 +203,25 @@ test("team: names, roles and affiliation from config, plus adviser", () => {
   assert.equal(config.AFFILIATION, "BSIT 4B, Institute of Computing, Davao del Norte State College (DNSC)");
 });
 
-test("footer: logo, copyright, contact, nav links, the four GitHub repos and the dashboard link", () => {
+test("footer: logo, copyright, contact email, nav links and the dashboard link; no repo or phone links", () => {
   const footer = page.slice(page.indexOf("<footer"));
   assert.match(footer, /<LogoMark \/>/);
   assert.match(footer, /© 2026 EchoSense/);
   assert.match(footer, /mailto:\$\{CONTACT_EMAIL\}/);
+  assert.equal(config.CONTACT_EMAIL, "itsmerbjaysalamanes@gmail.com");
   assert.match(footer, /NAV_LINKS\.map/);
-  assert.match(footer, /GITHUB_REPOS\.map/);
   assert.match(footer, /href=\{DASHBOARD_PATH\}/);
-  assert.deepEqual(
-    config.GITHUB_REPOS.map((repo) => repo.url),
-    ["edge", "backend", "frontend", "mobile"].map((name) => `https://github.com/itismeJay/echosense-${name}`),
-  );
+  // The repos are private: links would 404. They live in the README only.
+  assert.ok(!("GITHUB_REPOS" in config));
+  for (const source of [page, header, gallery]) {
+    assert.doesNotMatch(source, /github|tel:/i);
+  }
+});
+
+test("voice tone is described as severity context, never as a detector of its own", () => {
+  assert.doesNotMatch(page, /aggressive voice tone|and the tone of voice, and gives/i);
+  assert.match(page, /tone of voice as context/);
+  assert.match(page, /tone of voice then raises or lowers how serious the alert is/);
 });
 
 test("config holds every landing value and empty values never render as dead links", () => {
