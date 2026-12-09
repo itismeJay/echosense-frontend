@@ -1,51 +1,118 @@
-# EchoSense frontend
+# EchoSense — Web Dashboard and Landing Page
 
-EchoSense is a Next.js reviewer interface for unverified possible-aggression alerts. Alert evidence is available only to authenticated `admin`, `staff`, and `counselor` users.
+EchoSense helps schools notice possible bullying and verbal aggression in the classroom. A small listening box
+(Raspberry Pi 5 + USB microphone) detects concerning Bisaya, Tagalog and English speech and an aggressive voice
+tone, analyzes the audio on the device, and sends a short alert — never a recording. Teachers, guidance counselors
+and school administrators review alerts on this web dashboard and on the Android app.
 
-## API configuration
+Alerts are possible, unverified signals. A person always reviews them and decides what happened.
 
-`NEXT_PUBLIC_API_URL` is the authoritative backend origin. It is normalized at runtime, so a trailing slash is optional. The Render backend remains a deliberate fallback only when the variable is absent.
+- **Landing page:** https://echosense-frontend.vercel.app
+- **Web dashboard:** https://echosense-frontend.vercel.app/login
 
-Copy `.env.example` to `.env.local`, then choose one backend origin:
+## Repositories
 
-```dotenv
-# Backend running on the same computer as the browser
-NEXT_PUBLIC_API_URL=http://localhost:8000
+| Repository | Purpose |
+| --- | --- |
+| [echosense-edge](https://github.com/itismeJay/echosense-edge) | Software on the classroom box: listens, detects concerning speech and tone, sends alerts. |
+| [echosense-backend](https://github.com/itismeJay/echosense-backend) | FastAPI backend: accounts, schools, devices, alerts, notifications, reports and audit logs. |
+| [echosense-frontend](https://github.com/itismeJay/echosense-frontend) | This repo: the public landing page and the web dashboard (Next.js). |
+| [echosense-mobile](https://github.com/itismeJay/echosense-mobile) | Android app (Expo / React Native) with push notifications for staff. |
 
-# Backend on the EchoSense LAN host (current Phase 3 development setup)
-NEXT_PUBLIC_API_URL=http://192.168.1.92:8000
+## Features
 
-# Production
-NEXT_PUBLIC_API_URL=https://echosense-backend-75h3.onrender.com
-```
+**Public landing page (`/`)** — about, features, screenshots, demo video, system requirements, APK download and
+install steps, user manual and troubleshooting, team. All values come from `src/config/landing.ts`.
 
-Restart `npm run dev` after changing a public environment variable. For LAN testing, start Next.js on a LAN-accessible interface and open the computer's LAN URL from the test device.
+**Accounts and sign-in (all roles)**
+- Accounts are created by administrators only; each person gets a temporary password and must choose a new one at first sign-in.
+- Email verification through an activation link; "Email not verified" status on People.
+- Forgot password (emailed reset link) and administrator password reset (one-time temporary password).
+- Light, Dark and System themes, saved per user.
 
-## Backend CORS allowlist
+**Monitoring (teachers, counselors, administrators)**
+- Dashboard: today's summary, alerts that need action, room status (Action needed / Watch / Normal), alert counts by level, words heard most, rooms by risk.
+- Real-time alerts and notifications over server-sent events: live bell, toasts (urgent vs. regular) and a notifications page.
+- Alerts: Needs review and All alerts, with search and filters (severity, classroom, dates).
+- Alert detail: what was said, language, severity with its reasons, suggested next steps; mark reviewed / handled / resolved with Undo.
+- Teachers see only the classrooms assigned to them; counselors and administrators see the whole school.
 
-The backend must allow the exact browser origin in use (scheme, host, and port):
+**Reports (every role)**
+- Daily, weekly, monthly or custom period, per classroom or whole school; preview, download as PDF or Excel, or print.
 
-- Local browser: `http://localhost:3000`
-- LAN browser on the current Phase 3 host: `http://192.168.1.92:3000`
-- Deployed Vercel frontend: `https://echosense-frontend.vercel.app`
+**School administration (school admin)**
+- Classrooms and devices: add a box by scanning its QR label (or typing the code), live Online/Offline status, area map, recent alerts per room, Wi-Fi setup for the box.
+- People: add accounts, assign rooms to teachers, reset passwords, resend the welcome email, remove accounts.
+- Settings: notification levels, school hours, detection sensitivity, word list (turn off global words, add the school's own words).
+- Activity: account actions audit trail and system logs, with filters and CSV download.
 
-Do not use the API origin as the frontend CORS origin. If a custom production domain is attached, allow that exact HTTPS origin as well. If both `localhost` and `127.0.0.1` are used during development, allow both explicitly.
+**Platform (super admin)**
+- All schools with an Enter school mode to act as that school's administrator.
+- Boxes: create new boxes, printable QR labels and identity files, reset a box.
+- Global detection settings and the global word list.
 
-## Development
+## Tech stack
+
+- Next.js 16 (App Router), React 19, TypeScript (strict)
+- Tailwind CSS v4 (design tokens in `app/globals.css`)
+- Recharts (charts), lucide-react (icons), framer-motion, react-hot-toast
+- `@microsoft/fetch-event-source` (server-sent events), jsQR and qrcode (QR setup)
+- Tests: Node's built-in test runner (`node --test`)
+- Hosting: Vercel
+
+## System requirements
+
+- **Node.js 20.9 or later** (required by Next.js 16; developed on Node 24) and npm
+- **Browsers:** latest Chrome, Edge, Firefox or Safari. QR scanning needs camera access on a secure origin (HTTPS or localhost).
+- A running EchoSense backend (see echosense-backend)
+
+## Install and configure
 
 ```bash
+git clone https://github.com/itismeJay/echosense-frontend.git
+cd echosense-frontend
 npm install
-npm run dev
+cp .env.example .env.local   # then fill in the values
 ```
 
-The alert list polls `GET /alerts/` every three seconds. Notification deep links at `/alert/<positive-id>` redirect to the canonical authenticated `/alerts/<positive-id>` detail page.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Browser-reachable origin of the EchoSense backend API. The backend must allow this frontend's origin in its CORS list. |
 
-## Verification
+Landing page links (APK, demo video, user manual, contact, team details) are not environment variables; edit
+`src/config/landing.ts`.
+
+## Run locally
 
 ```bash
-npm test
-npm run lint
-./node_modules/.bin/tsc --noEmit --incremental false
-npm run build
-git diff --check
+npm run dev    # http://localhost:3000
 ```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build |
+| `npm test` | Run the test suite (`tests/*.test.mjs`) |
+| `npm run lint` | ESLint |
+
+## Deployment
+
+The app is deployed on Vercel (project `echosense-frontend`). Set `NEXT_PUBLIC_API_URL` in the Vercel project's
+environment variables for Production and Preview, then deploy from the Git repository; Vercel runs `npm run build`.
+After changing a `NEXT_PUBLIC_` variable, redeploy so the new value is built in.
+
+## Team
+
+- **RB Jay Salamanes** — System Developer
+- **Khirt A. Abapo** — Project Manager
+- **Dharel Khin C. Melegrito** — System Analyst
+
+BSIT 4B, Institute of Computing, Davao del Norte State College (DNSC).
+
+[TODO: group #, official title, adviser]
+
+## Academic note
+
+EchoSense is an academic capstone project of the Institute of Computing, Davao del Norte State College (DNSC), 2026.
+It is a research prototype: alerts support, and never replace, the judgment of school staff.
