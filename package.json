@@ -10,6 +10,7 @@
     "test": "node --no-warnings --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@microsoft/fetch-event-source": "^2.0.1",
     "framer-motion": "^12.38.0",
     "jsqr": "1.4.0",
     "lucide-react": "^1.8.0",

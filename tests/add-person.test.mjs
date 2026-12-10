@@ -7,7 +7,6 @@ import { accessRoleOf, canAccessPath, navItemsFor } from "../lib/access.ts";
 const JOHN_HOPKINS = "cc5c511c-0a33-4ecb-bcaa-b00302b59879";
 const form = (role, schoolId = JOHN_HOPKINS) => ({
   email: ` ${role}@JohnHopkins.test `,
-  password: "Temporary123",
   role,
   schoolId,
 });
@@ -25,7 +24,6 @@ for (const { value: role } of NEW_USER_ROLE_OPTIONS) {
     assert.deepEqual(buildNewUserPayload(form(role), true), {
       payload: {
         email: `${role}@johnhopkins.test`,
-        password: "Temporary123",
         role,
         is_super_admin: false,
         school_id: JOHN_HOPKINS,
@@ -37,7 +35,6 @@ for (const { value: role } of NEW_USER_ROLE_OPTIONS) {
     assert.deepEqual(buildNewUserPayload(form(role, ""), false), {
       payload: {
         email: `${role}@johnhopkins.test`,
-        password: "Temporary123",
         role,
         is_super_admin: false,
       },
@@ -111,4 +108,20 @@ test("a teacher's rooms are listed by name in classroom order", async () => {
     "Library",
   ]);
   assert.deepEqual(roomNames({ id: "1", role: "staff" }, classrooms), []);
+});
+
+test("Add person sends no password: the backend emails a temporary one", () => {
+  const built = buildNewUserPayload({ ...form("staff"), password: "x" }, false);
+  assert.equal("password" in built.payload, false);
+});
+
+test("account state: email not verified, then pending first login, then active", async () => {
+  const { accountState, canResendWelcome } = await import("../lib/user-admin.ts");
+  assert.equal(accountState({ email_verified: false, must_change_password: true }), "unverified");
+  assert.equal(accountState({ email_verified: true, must_change_password: true }), "pending");
+  assert.equal(accountState({ must_change_password: false }), "active");
+  const admin = { id: "1", role: "admin" };
+  assert.equal(canResendWelcome(admin, { id: "2", role: "staff", email_verified: false }), true);
+  assert.equal(canResendWelcome(admin, { id: "2", role: "staff", email_verified: true }), false);
+  assert.equal(canResendWelcome(admin, { id: "1", role: "admin", email_verified: false }), false);
 });

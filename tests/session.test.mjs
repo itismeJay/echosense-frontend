@@ -35,6 +35,10 @@ test("classifies the backend account-state 403 details exactly", () => {
   assert.equal(classifyForbiddenDetail("Super-admin access required"), "super_admin_required");
   assert.equal(classifyForbiddenDetail("Admin access required"), "no_permission");
   assert.equal(classifyForbiddenDetail(undefined), "no_permission");
+  assert.equal(
+    classifyForbiddenDetail({ code: "PASSWORD_CHANGE_REQUIRED", message: "Change it" }),
+    "password_change_required"
+  );
   assert.equal(classifyForbiddenDetail({ detail: "school_inactive" }), "no_permission");
 });
 
@@ -135,11 +139,12 @@ test("change-password page refreshes /auth/me and then opens that role's home", 
 });
 
 test("new password rules match the backend", () => {
-  const ok = { currentPassword: "temporary-1", newPassword: "brand-new-pass", confirmPassword: "brand-new-pass" };
+  const ok = { currentPassword: "temporary-1", newPassword: "brand-new-pass1", confirmPassword: "brand-new-pass1" };
   assert.equal(newPasswordProblem(ok), null);
   assert.match(newPasswordProblem({ ...ok, newPassword: "short", confirmPassword: "short" }), /at least 8/);
   assert.match(newPasswordProblem({ ...ok, newPassword: "temporary-1", confirmPassword: "temporary-1" }), /different/);
   assert.match(newPasswordProblem({ ...ok, confirmPassword: "brand-new-pasS" }), /do not match/);
+  assert.match(newPasswordProblem({ ...ok, newPassword: "lettersonly", confirmPassword: "lettersonly" }), /letter and one number/);
   assert.match(newPasswordProblem({ ...ok, newPassword: "é".repeat(37), confirmPassword: "é".repeat(37) }), /72 bytes/);
 });
 

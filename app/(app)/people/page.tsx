@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { DoorOpen, KeyRound, MoreHorizontal, Trash2, UserPlus, Users } from "lucide-react";
+import { DoorOpen, KeyRound, Mail, MoreHorizontal, Trash2, UserPlus, Users } from "lucide-react";
 import AccessibleDialog from "@/components/AccessibleDialog";
 import ConfirmDialog from "@/components/multi-room/ConfirmDialog";
 import AssignRoomsDialog from "@/components/people/AssignRoomsDialog";
@@ -15,6 +15,7 @@ import {
   Field,
   FormError,
   LoadingRows,
+  Note,
   Page,
   PageHeader,
   Pagination,
@@ -31,6 +32,7 @@ import {
   deleteUser,
   getClassrooms,
   getUsers,
+  resendWelcomeEmail,
   resetUserPassword,
   setUserClassrooms,
 } from "@/lib/api";
@@ -38,10 +40,14 @@ import { isSuperAdmin } from "@/lib/access";
 import { useCurrentUser } from "@/lib/auth";
 import { useSchoolScope } from "@/lib/school-scope";
 import {
+  ACCOUNT_STATE_LABELS,
   NEW_USER_ROLE_OPTIONS,
+  accountState,
   buildNewUserPayload,
   canAssignRooms,
+  canResendWelcome,
   canResetPassword,
+  resendWelcomeErrorMessage,
   resetPasswordErrorMessage,
   roomNames,
   roomsErrorMessage,
@@ -75,6 +81,21 @@ function RoomsCell({ user, classrooms }: { user: User; classrooms: Classroom[] |
   );
 }
 
+const STATE_TAG = {
+  unverified: "border-sev-medium/40 bg-sev-medium-bg text-sev-medium",
+  pending: "border-line bg-surface text-ink",
+  active: "border-sev-low/40 bg-sev-low-bg text-sev-low",
+} as const;
+
+function AccountStateTag({ user }: { user: User }) {
+  const state = accountState(user);
+  return (
+    <span className={`inline-flex items-center rounded-tag border px-1.5 py-0.5 text-small font-medium whitespace-nowrap ${STATE_TAG[state]}`}>
+      {ACCOUNT_STATE_LABELS[state]}
+    </span>
+  );
+}
+
 export default function PeoplePage() {
   const currentUser = useCurrentUser();
   const scope = useSchoolScope();
@@ -86,7 +107,6 @@ export default function PeoplePage() {
   const [page, setPage] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [role, setRole] = useState<NewUserRole>("staff");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -99,6 +119,8 @@ export default function PeoplePage() {
   const [resetTarget, setResetTarget] = useState<User | null>(null);
   const [resetting, setResetting] = useState(false);
   const [resetResult, setResetResult] = useState<PasswordResetResult | null>(null);
+  const [welcomeTarget, setWelcomeTarget] = useState<User | null>(null);
+  const [sendingWelcome, setSendingWelcome] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setError(false);
@@ -116,7 +138,6 @@ export default function PeoplePage() {
 
   const openCreate = () => {
     setEmail("");
-    setPassword("");
     setRole("staff");
     setFormError("");
     setShowCreate(true);
@@ -126,7 +147,7 @@ export default function PeoplePage() {
     event.preventDefault();
     const built = buildNewUserPayload(
       // Inside a school, a super admin creates accounts for that school.
-      { email, password, role, schoolId: scope?.id ?? "" },
+      { email, role, schoolId: scope?.id ?? "" },
       creatorIsSuperAdmin
     );
     if ("error" in built) {
@@ -139,7 +160,7 @@ export default function PeoplePage() {
       await createUser(built.payload);
       setShowCreate(false);
       await loadUsers();
-      toast.success("Account added. They'll choose a new password the first time they sign in.");
+      toast.success("Account added. A welcome email with a temporary password is on its way.");
     } catch (caught) {
       setFormError(
         caught instanceof ApiError ? userCreateErrorMessage(caught.status, caught.message) : "The account was not added. Try again."
@@ -202,6 +223,24 @@ export default function PeoplePage() {
     }
   };
 
+  const handleResendWelcome = async () => {
+    if (!welcomeTarget) return;
+    setSendingWelcome(true);
+    try {
+      await resendWelcomeEmail(welcomeTarget.id);
+      toast.success(`Welcome email sent to ${welcomeTarget.email}`);
+      setWelcomeTarget(null);
+      await loadUsers();
+    } catch (caught) {
+      const status = caught instanceof ApiError ? caught.status : 0;
+      toast.error(resendWelcomeErrorMessage(status, caught instanceof Error ? caught.message : ""));
+      setWelcomeTarget(null);
+      if (status === 404) await loadUsers();
+    } finally {
+      setSendingWelcome(false);
+    }
+  };
+
   const actionsFor = (user: User): MenuItem[] => {
     const items: MenuItem[] = [];
     if (canAssignRooms(user)) {
@@ -213,6 +252,14 @@ export default function PeoplePage() {
           setRoomsTarget(user);
         },
         icon: <DoorOpen className="h-4 w-4 text-muted" aria-hidden="true" />,
+      });
+    }
+    if (canResendWelcome(currentUser, user)) {
+      items.push({
+        kind: "action",
+        label: "Resend welcome email",
+        onSelect: () => setWelcomeTarget(user),
+        icon: <Mail className="h-4 w-4 text-muted" aria-hidden="true" />,
       });
     }
     if (canResetPassword(currentUser, user)) {
@@ -335,16 +382,21 @@ export default function PeoplePage() {
                 const actions = actionsFor(user);
                 return (
                   <tr key={user.id}>
-                    <td className="max-w-[16rem] truncate px-4 py-3 text-ink">
-                      {user.email}
-                      {isMe && <span className="ml-2 text-small text-muted">(you)</span>}
+                    <td className="max-w-[16rem] px-4 py-3 text-ink">
+                      <span className="block truncate">
+                        {user.email}
+                        {isMe && <span className="ml-2 text-small text-muted">(you)</span>}
+                      </span>
+                      <span className="mt-1 block sm:hidden">
+                        <AccountStateTag user={user} />
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-ink">{roleLabel(user)}</td>
                     <td className="hidden max-w-[16rem] px-4 py-3 md:table-cell">
                       <RoomsCell user={user} classrooms={classrooms} />
                     </td>
-                    <td className="hidden px-4 py-3 text-muted sm:table-cell">
-                      {user.must_change_password ? "Hasn't signed in yet" : "Active"}
+                    <td className="hidden px-4 py-3 sm:table-cell">
+                      <AccountStateTag user={user} />
                     </td>
                     <td className="px-2 py-1.5 text-right">
                       {actions.length > 0 && (
@@ -388,21 +440,6 @@ export default function PeoplePage() {
                 className={inputClass}
               />
             </Field>
-            <Field
-              id="new-user-password"
-              label="Temporary password"
-              hint="At least 8 characters. They choose their own the first time they sign in."
-            >
-              <input
-                id="new-user-password"
-                type="text"
-                autoComplete="off"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                aria-describedby="new-user-password-hint"
-                className={inputClass}
-              />
-            </Field>
             <Field id="new-user-role" label="Role">
               <select
                 id="new-user-role"
@@ -417,6 +454,10 @@ export default function PeoplePage() {
                 ))}
               </select>
             </Field>
+            <Note icon={Mail}>
+              A temporary password will be emailed to them with a link to activate the account. They choose their own
+              password the first time they sign in.
+            </Note>
             {formError && <FormError>{formError}</FormError>}
             <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button onClick={() => setShowCreate(false)} disabled={submitting}>
@@ -450,6 +491,18 @@ export default function PeoplePage() {
           pending={resetting}
           onCancel={() => setResetTarget(null)}
           onConfirm={() => void handleReset()}
+        />
+      )}
+
+      {welcomeTarget && (
+        <ConfirmDialog
+          title={`Resend the welcome email to ${welcomeTarget.email}?`}
+          description="They get a new activation link and a new temporary password. Links and passwords from earlier welcome emails stop working."
+          confirmLabel="Resend welcome email"
+          tone="primary"
+          pending={sendingWelcome}
+          onCancel={() => setWelcomeTarget(null)}
+          onConfirm={() => void handleResendWelcome()}
         />
       )}
 

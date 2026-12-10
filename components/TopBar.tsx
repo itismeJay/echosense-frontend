@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { KeyRound, LogOut, Menu as MenuIcon, Palette, UserRound } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/notifications/NotificationBell";
 import Menu from "@/components/ui/Menu";
 import { logout, useCurrentUser } from "@/lib/auth";
 import { accessRoleOf } from "@/lib/access";
@@ -70,6 +71,8 @@ export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
       </div>
 
       <ThemeToggle className={`flex min-h-11 min-w-11 items-center justify-center rounded-control ${control}`} />
+
+      {user && <NotificationBell className={`flex min-h-11 min-w-11 items-center justify-center rounded-control ${control}`} />}
 
       {user && (
         <Menu

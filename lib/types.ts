@@ -66,6 +66,8 @@ export interface User {
   school_id?: string | null;
   is_super_admin?: boolean;
   must_change_password?: boolean;
+  /** False until they open the activation link from the welcome email. */
+  email_verified?: boolean;
   /** Teachers only: the classrooms whose alerts they see and are pushed. */
   classroom_ids?: string[];
 }

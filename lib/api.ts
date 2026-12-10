@@ -78,6 +78,7 @@ import type {
   User,
 } from "./types";
 import { parseValidJwtClaims } from "./auth-token";
+import { parseNotificationPage, parseUnreadCount, type NotificationPage } from "./notification-feed";
 import { clearSessionCookies, handleForbiddenResponse } from "./session";
 import { parseSchool, parseSchoolList } from "./schools-contract";
 import { getSchoolScope, withSchoolScope } from "./school-scope";
@@ -86,16 +87,21 @@ import type { DeviceWifi, WifiCommand } from "./wifi-settings";
 import {
   PASSWORD_CHANGE_MESSAGE,
   SCHOOL_INACTIVE_MESSAGE,
+  errorCodeOf,
+  errorMessageOf,
 } from "./session-errors";
 
 const API_TIMEOUT_MS = 60_000;
 
 export class ApiError extends Error {
   public readonly status: number;
+  /** The backend's error code, e.g. TOKEN_EXPIRED, when it sent one. */
+  public readonly code: string | null;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: string | null = null) {
     super(message);
     this.status = status;
+    this.code = code;
     this.name = "ApiError";
   }
 }
@@ -183,7 +189,9 @@ async function readResponseBody(response: Response): Promise<unknown> {
 
 function responseErrorMessage(status: number, value: unknown): string {
   const fallback = getApiErrorMessage(status);
-  if (![400, 403, 404, 409, 422, 429].includes(status) || !isRecord(value)) return fallback;
+  if (![400, 403, 404, 409, 410, 422, 429].includes(status) || !isRecord(value)) return fallback;
+  const structured = errorMessageOf(value.detail);
+  if (structured) return structured;
   if (typeof value.detail === "string" && value.detail.trim()) {
     return value.detail.trim().slice(0, 300);
   }
@@ -243,7 +251,8 @@ async function apiRequest(
         throw new ApiError(403, SCHOOL_INACTIVE_MESSAGE);
       }
     }
-    throw new ApiError(res.status, responseErrorMessage(res.status, body));
+    const code = isRecord(body) ? errorCodeOf(body.detail) : null;
+    throw new ApiError(res.status, responseErrorMessage(res.status, body), code);
   }
   return res;
 }
@@ -883,4 +892,71 @@ export async function downloadReportFile(
 ): Promise<{ blob: Blob; disposition: string | null }> {
   const res = await apiRequest(reportExportPath(query, format));
   return { blob: await res.blob(), disposition: res.headers.get("Content-Disposition") };
+}
+
+// ---- Account emails (public: no session, no 401 redirect) ----
+
+async function publicAuthPost(path: string, body: unknown): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApiError(0, "Unable to connect to the EchoSense service.");
+  }
+  const value = await readResponseBody(res);
+  if (!res.ok) {
+    const detail = isRecord(value) ? value.detail : undefined;
+    throw new ApiError(res.status, responseErrorMessage(res.status, value), errorCodeOf(detail));
+  }
+  return value;
+}
+
+export function verifyEmail(token: string): Promise<unknown> {
+  return publicAuthPost("/auth/verify-email", { token });
+}
+
+export function requestPasswordReset(email: string): Promise<unknown> {
+  return publicAuthPost("/auth/forgot-password", { email });
+}
+
+export function resetPasswordWithToken(token: string, newPassword: string): Promise<unknown> {
+  return publicAuthPost("/auth/reset-password", { token, new_password: newPassword });
+}
+
+export async function resendWelcomeEmail(userId: string): Promise<void> {
+  await apiRequest(`/admin/users/${encodeURIComponent(userId)}/resend-welcome`, { method: "POST" });
+}
+
+// ---- In-app notifications ----
+
+export async function getNotifications(params: {
+  unreadOnly?: boolean;
+  limit: number;
+  offset: number;
+}): Promise<NotificationPage> {
+  const query = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
+  if (params.unreadOnly) query.set("unread_only", "true");
+  return parseNotificationPage(await apiFetch<unknown>(`/notifications?${query}`));
+}
+
+export async function getUnreadNotificationCount(): Promise<number> {
+  return parseUnreadCount(await apiFetch<unknown>("/notifications/unread-count"));
+}
+
+export async function setNotificationRead(id: string, isRead: boolean): Promise<void> {
+  await apiRequest(`/notifications/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ is_read: isRead }),
+  });
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await apiRequest("/notifications/read-all", { method: "POST" });
 }

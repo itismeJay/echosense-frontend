@@ -38,6 +38,7 @@ export const config = {
     "/schools/:path*",
     "/boxes/:path*",
     "/profile/:path*",
+    "/notifications/:path*",
     "/change-password",
     "/no-access",
     "/login",

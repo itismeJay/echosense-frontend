@@ -183,5 +183,6 @@ test("JWT optimistic validation requires numeric future exp and reviewer role", 
 test("LAN API configuration normalizes trailing slashes", async () => {
   assert.equal(normalizeApiUrl(" http://192.168.1.92:8000/// "), "http://192.168.1.92:8000");
   const example = await readFile(new URL("../.env.example", import.meta.url), "utf8");
-  assert.match(example, /^NEXT_PUBLIC_API_URL=http:\/\/192\.168\.1\.92:8000$/m);
+  // Names only: the example never carries a real address or secret.
+  assert.match(example, /^NEXT_PUBLIC_API_URL=$/m);
 });

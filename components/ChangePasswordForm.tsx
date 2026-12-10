@@ -119,7 +119,7 @@ export default function ChangePasswordForm({
         onChange={setNewPassword}
       />
       <p id={hintId} className="-mt-2 text-xs text-muted">
-        At least {PASSWORD_MIN_LENGTH} characters, different from the current password.
+        At least {PASSWORD_MIN_LENGTH} characters with a letter and a number, different from the current password.
       </p>
       <PasswordField
         id={`${id}-confirm`}

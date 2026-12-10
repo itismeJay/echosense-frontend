@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { API_URL } from './config'
 import { parseValidJwtClaims } from './auth-token'
 import { clearSessionCookies, handleForbiddenResponse, setPasswordChangeFlag } from './session'
-import { SCHOOL_INACTIVE, SCHOOL_INACTIVE_MESSAGE } from './session-errors'
+import { SCHOOL_INACTIVE, SCHOOL_INACTIVE_MESSAGE, errorCodeOf } from './session-errors'
 import { clearSchoolScope } from './school-scope'
 
 export type AuthUser = {
@@ -150,6 +150,14 @@ function validateCurrentUser(token: string, claims: AuthUser) {
   return promise
 }
 
+const LOGIN_CODE_MESSAGES: Record<string, string> = {
+  EMAIL_NOT_VERIFIED:
+    'Your email is not verified yet. Check your email for the activation link, then sign in.',
+  TEMP_PASSWORD_EXPIRED:
+    'Your temporary password has expired. Ask your school administrator to resend your welcome email.',
+  SCHOOL_INACTIVE: SCHOOL_INACTIVE_MESSAGE,
+}
+
 export async function login(email: string, password: string): Promise<AuthUser> {
   let res: Response
   try {
@@ -165,12 +173,15 @@ export async function login(email: string, password: string): Promise<AuthUser> 
     }
     throw new Error('Unable to reach the EchoSense server')
   }
-  if (res.status === 401) throw new Error('Invalid email or password')
-  if (res.status === 403) {
-    if ((await readErrorDetail(res)) === SCHOOL_INACTIVE) {
-      throw new Error(SCHOOL_INACTIVE_MESSAGE)
+  if (!res.ok) {
+    const code = errorCodeOf(await readErrorDetail(res))
+    const message = code ? LOGIN_CODE_MESSAGES[code.toUpperCase()] : undefined
+    if (message) throw new Error(message)
+    if (res.status === 401) throw new Error('Invalid email or password')
+    if (res.status === 403) {
+      if (code === SCHOOL_INACTIVE) throw new Error(SCHOOL_INACTIVE_MESSAGE)
+      throw new Error('This account is not authorized to access EchoSense')
     }
-    throw new Error('This account is not authorized to access EchoSense')
   }
   if (!res.ok) {
     throw new Error('Unable to sign in right now. Please try again.')
