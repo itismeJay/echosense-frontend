@@ -2,11 +2,11 @@
 // the page then shows a plain "coming soon" state instead of a broken link.
 
 /** Direct link to the Android APK (GitHub release asset, Google Drive file, etc.). */
-export const APK_URL = ""; // TODO: APK download link
+export const APK_URL = "https://github.com/itismeJay/echosense-releases/releases/download/v1.0.0/EchoSense-v1.0.0.apk";
 /** From the mobile app's app.json "version". */
 export const APK_VERSION = "1.0.0";
 /** e.g. "85 MB". */
-export const APK_SIZE = ""; // TODO: APK file size
+export const APK_SIZE = "110.6 MB";
 /** YouTube (watch, youtu.be, shorts) or Google Drive file link. */
 export const DEMO_VIDEO_URL = ""; // TODO: demo video link
 /** Link to the user manual PDF. */
