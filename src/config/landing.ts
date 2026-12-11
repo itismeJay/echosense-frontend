@@ -8,9 +8,9 @@ export const APK_VERSION = "1.0.1";
 /** e.g. "85 MB". */
 export const APK_SIZE = "110.6 MB";
 /** YouTube (watch, youtu.be, shorts) or Google Drive file link. */
-export const DEMO_VIDEO_URL = ""; // TODO: demo video link
+export const DEMO_VIDEO_URL = "https://drive.google.com/file/d/1K3DTvzuMK0QFVE66HvPOGyP44YHHg4Nh/view?usp=sharing";
 /** Link to the user manual PDF. */
-export const USER_MANUAL_URL = ""; // TODO: user manual link
+export const USER_MANUAL_URL = "https://drive.google.com/file/d/15BxJevurYltSCH3SV7NP_uHf7-tbjv5D/view?usp=sharing";
 export const CONTACT_EMAIL = "itsmerbjaysalamanes@gmail.com";
 
 export const PROJECT_TITLE = "EchoSense: An IoT-Based Edge AI System for Detecting Verbal Classroom Aggression";
