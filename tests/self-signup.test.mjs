@@ -8,7 +8,6 @@ import {
   displayName,
   formatJoinCode,
   initialsOf,
-  nameByEmail,
   normalizeSchoolCode,
   retryAfterText,
   reviewSignupErrorMessage,
@@ -73,10 +72,6 @@ test("names fall back to the email everywhere", () => {
   assert.equal(displayName({ email: "m@s.test" }), "m@s.test");
   assert.equal(initialsOf({ full_name: "Maria de la Santos", email: "x@y.z" }), "MS");
   assert.equal(initialsOf({ full_name: null, email: "juan.cruz@y.z" }), "JC");
-  const lookup = nameByEmail([{ email: "M@S.test", full_name: "Maria" }, { email: "x@s.test", full_name: null }]);
-  assert.equal(lookup("m@s.test"), "Maria");
-  assert.equal(lookup("x@s.test"), null);
-  assert.equal(lookup(null), null);
 });
 
 test("Add person sends full_name only when one was typed", () => {
@@ -124,10 +119,12 @@ test("approval_pending 403s go to the waiting screen once; account_rejected sign
 
 test("verify-email wording for self-signups and admin-created accounts", () => {
   const approval = "Your email is verified. An administrator at your school must approve your account before you can use EchoSense.";
-  assert.equal(verifiedCopy("signup", approval).body, approval);
-  assert.match(verifiedCopy("activation", approval).title, /Waiting for approval/);
-  assert.match(verifiedCopy("signup", "Your account is active. Sign in with the temporary password from your email.").body, /temporary password/);
-  assert.match(verifiedCopy("activation", null).body, /temporary password/);
+  assert.equal(verifiedCopy("signup", { status: "pending_approval", message: approval }).body, approval);
+  assert.match(verifiedCopy("activation", { status: "pending_approval", message: approval }).title, /Waiting for approval/);
+  // status decides, not the wording of the message.
+  assert.match(verifiedCopy("signup", { status: "active", message: "Approved accounts sign in here." }).body, /temporary password/);
+  assert.match(verifiedCopy("activation", { status: null, message: null }).body, /temporary password/);
+  assert.match(verifiedCopy("signup", { status: null, message: null }).title, /Waiting for approval/);
   assert.match(linkErrorMessage("signup", "TOKEN_EXPIRED"), /Sign up again/);
   assert.doesNotMatch(linkErrorMessage("signup", "TOKEN_INVALID"), /welcome email/);
 });

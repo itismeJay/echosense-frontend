@@ -1,5 +1,7 @@
 // Wording for the emailed account links (/activate, /verify-email, /reset-password) by backend error code.
 
+import type { VerifyEmailResult } from "./types";
+
 export type LinkKind = "activation" | "signup" | "reset";
 
 const SIGN_UP_AGAIN =
@@ -40,14 +42,10 @@ export function tokenFromSearch(search: string): string | null {
   return token ? token : null;
 }
 
-/** True when /auth/verify-email answered for a self-signup (it then waits for approval). */
-export function isApprovalMessage(message: string | null): boolean {
-  return Boolean(message && /approv/i.test(message));
-}
-
-/** Success wording after a verified link, for either kind of account. */
-export function verifiedCopy(kind: LinkKind, message: string | null): { title: string; body: string } {
-  if (isApprovalMessage(message) || (kind === "signup" && !message)) {
+/** Success wording after a verified link, for either kind of account (status from /auth/verify-email). */
+export function verifiedCopy(kind: LinkKind, result: VerifyEmailResult): { title: string; body: string } {
+  const { status, message } = result;
+  if (status === "pending_approval" || (!status && kind === "signup")) {
     return {
       title: "Your email is verified. Waiting for approval",
       body:

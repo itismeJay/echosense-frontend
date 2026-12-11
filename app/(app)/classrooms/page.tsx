@@ -1,6 +1,5 @@
 "use client";
 
-import { usePeopleNames } from "@/lib/usePeopleNames";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -25,7 +24,6 @@ export default function ClassroomsPage() {
   const schoolId = user?.school_id ?? scope?.id ?? null;
   const { classrooms, devices, statuses, error, reload } = useClassroomData();
   const { alerts } = useAlerts();
-  const teacherName = usePeopleNames();
   const [adding, setAdding] = useState(false);
   const [placing, setPlacing] = useState<EdgeDevice | null>(null);
   const [pending, setPending] = useState(false);
@@ -167,7 +165,7 @@ export default function ClassroomsPage() {
                     <span className="min-w-0 break-words">
                       {classroom.teachers.length === 0
                         ? "No teacher yet. Give a teacher this room in People."
-                        : `Teacher: ${classroom.teachers.map((teacher) => teacherName(teacher.email) ?? teacher.email).join(", ")}`}
+                        : `Teacher: ${classroom.teachers.map((teacher) => teacher.full_name ?? teacher.email).join(", ")}`}
                     </span>
                   </p>
                   <p className="flex items-center gap-2 text-small text-muted">

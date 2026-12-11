@@ -104,18 +104,6 @@ export function initialsOf(person: { full_name?: string | null; email: string })
   return letters.toUpperCase();
 }
 
-/** Looks up display names by email (for records that carry only an email). */
-export function nameByEmail(
-  people: ReadonlyArray<{ full_name?: string | null; email: string }>
-): (email: string | null | undefined) => string | null {
-  const names = new Map<string, string>();
-  for (const person of people) {
-    const name = person.full_name?.trim();
-    if (name) names.set(person.email.toLowerCase(), name);
-  }
-  return (email) => (email ? names.get(email.toLowerCase()) ?? null : null);
-}
-
 export type ApproveRole = "teacher" | "counselor";
 
 export const APPROVE_ROLE_OPTIONS: ReadonlyArray<{ value: ApproveRole; label: string }> = [

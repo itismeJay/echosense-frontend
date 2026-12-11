@@ -36,7 +36,6 @@ import {
 } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format";
 import { plainLabel } from "@/lib/labels";
-import { usePeopleNames } from "@/lib/usePeopleNames";
 import type {
   AuditLog,
   AuditLogFilters,
@@ -194,7 +193,6 @@ export default function AuditLogDashboard() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const personName = usePeopleNames();
   const [page, setPage] = useState<AuditLogListResponse | null>(null);
   const [filters, setFilters] = useState<AuditLogFilters>(() =>
     auditFiltersFromSearchParams(searchParams)
@@ -691,7 +689,7 @@ export default function AuditLogDashboard() {
                         />
                       </td>
                       <td className="truncate px-3 py-2.5 font-medium text-ink" title={log.done_by_email ?? undefined}>
-                        {personName(log.done_by_email) ?? log.done_by_email ?? "Unknown user"}
+                        {log.done_by_full_name ?? log.done_by_email ?? "Unknown user"}
                       </td>
                       <td className="hidden px-3 py-2.5 text-ink xl:table-cell">
                         {formatAuditRole(log.done_by_role)}
@@ -768,7 +766,7 @@ export default function AuditLogDashboard() {
                         Done by
                       </dt>
                       <dd className="mt-1 break-words text-ink">
-                        {personName(log.done_by_email) ?? log.done_by_email ?? "Unknown user"}
+                        {log.done_by_full_name ?? log.done_by_email ?? "Unknown user"}
                       </dd>
                     </div>
                   </dl>
@@ -869,8 +867,8 @@ export default function AuditLogDashboard() {
                 recordId={selectedLog.id}
               />
             </DetailItem>
-            {personName(selectedLog.done_by_email) && (
-              <DetailItem label="Done by">{personName(selectedLog.done_by_email)}</DetailItem>
+            {selectedLog.done_by_full_name && (
+              <DetailItem label="Done by">{selectedLog.done_by_full_name}</DetailItem>
             )}
             <DetailItem label="Done by (email)">
               {selectedLog.done_by_email ?? "Unknown user"}

@@ -18,6 +18,7 @@ const AUDIT_RECORD = {
   done_by_user_id: "10",
   done_by_email: "admin@school.edu",
   done_by_role: "admin",
+  done_by_full_name: "Maria Santos",
   action_done: "UPDATE_SETTINGS",
   affected_item_type: "Detection Settings",
   affected_item_id: "settings-1",
@@ -45,6 +46,7 @@ test("parses the deployed paginated audit response", () => {
   assert.equal(page.items[0].id, "7");
   assert.equal(page.items[0].done_at, AUDIT_RECORD.done_at);
   assert.equal(page.items[0].done_by_role, "admin");
+  assert.equal(page.items[0].done_by_full_name, "Maria Santos");
   assert.equal(page.items[0].result, "SUCCESS");
   assert.equal(page.total, 1);
   assert.equal(page.total_pages, 1);
@@ -67,6 +69,7 @@ test("accepts nullable legacy fields from the deployed schema", () => {
 
   assert.equal(page.items[0].done_at, null);
   assert.equal(page.items[0].done_by_email, null);
+  assert.equal(page.items[0].done_by_full_name, null);
   assert.equal(page.items[0].result, null);
 });
 

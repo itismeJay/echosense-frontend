@@ -18,8 +18,10 @@ import {
   alertTerms,
   classroomLabel,
   deliveryStatusLabel,
+  incidentUpdate,
   isTestAlert,
   noWordsReason,
+  occurrenceLabel,
   pushStatusLabel,
   schoolLabel,
   storedTranscript,
@@ -158,7 +160,8 @@ export default function AlertDetailPage() {
     );
   }
 
-  const words = wordsHeard(alert, 12);
+  const update = incidentUpdate(alert);
+  const words = wordsHeard(alert, update ? Infinity : 12);
   const transcript = storedTranscript(alert)?.trim();
   const language = alert.language && alert.language !== "unknown" ? alert.language : alertTerms(alert)[0]?.language;
   const pending = pendingId === alert.id;
@@ -230,6 +233,38 @@ export default function AlertDetailPage() {
             {formatTimestamp(alert.trigger_timestamp ?? alert.event_start_timestamp ?? alert.created_at)}
           </span>
         </p>
+
+        {update && (
+          <section aria-labelledby="updates-title" className="mt-4 rounded-panel border border-line p-4">
+            <h2 id="updates-title" className="text-body-lg font-semibold text-ink">
+              Ongoing incident
+            </h2>
+            {update.count !== null && <p className="num mt-1 text-body text-ink">{occurrenceLabel(update.count)}</p>}
+            {words.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-body text-muted">Words heard:</span>
+                {words.map((word) => (
+                  <span key={word} className="rounded-tag bg-surface px-2 py-0.5 text-body font-semibold text-ink">
+                    “{word}”
+                  </span>
+                ))}
+              </div>
+            )}
+            <ol className="mt-3 space-y-1 border-l border-line pl-4 text-body">
+              <li>
+                <span className="text-muted">First detected </span>
+                <span className="num text-ink">
+                  {formatTimestamp(alert.trigger_timestamp ?? alert.event_start_timestamp ?? alert.created_at)}
+                </span>
+              </li>
+              <li>
+                <span className="text-muted">Updated </span>
+                <span className="num text-ink">{formatTimestamp(update.updatedAt)}</span>
+                {update.reason && <span className="text-ink">: {update.reason}</span>}
+              </li>
+            </ol>
+          </section>
+        )}
 
         <section aria-labelledby="todo-title" className="mt-4">
           <h2 id="todo-title" className="text-body-lg font-semibold text-ink">
@@ -313,15 +348,21 @@ export default function AlertDetailPage() {
               Event timeline
             </h3>
             <dl className="mt-2 grid gap-4 sm:grid-cols-3">
-              <Detail label="Sound started">
-                <span className="num">{timestamp(alert.event_start_timestamp)}</span>
-              </Detail>
-              <Detail label="Alert triggered">
-                <span className="num">{timestamp(alert.trigger_timestamp)}</span>
-              </Detail>
-              <Detail label="Sound ended">
-                <span className="num">{timestamp(alert.event_end_timestamp)}</span>
-              </Detail>
+              {(
+                [
+                  ["Sound started", alert.event_start_timestamp],
+                  ["Alert triggered", alert.trigger_timestamp],
+                  [update ? "Last heard" : "Sound ended", alert.event_end_timestamp],
+                  ["Updated", update?.updatedAt],
+                ] as const
+              )
+                // An updated incident shows only the times it has; a first alert keeps "Not recorded".
+                .filter(([label, value]) => (update ? Boolean(value) : label !== "Updated"))
+                .map(([label, value]) => (
+                  <Detail key={label} label={label}>
+                    <span className="num">{timestamp(value)}</span>
+                  </Detail>
+                ))}
             </dl>
           </section>
           <div className="mt-6 border-t border-line pt-5">

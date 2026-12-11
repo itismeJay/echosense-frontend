@@ -6,9 +6,10 @@ import AuthShell from "@/components/AuthShell";
 import StatusMessage from "@/components/account/StatusMessage";
 import { ButtonLink } from "@/components/ui";
 import { ApiError, verifyEmail } from "@/lib/api";
+import type { VerifyEmailResult } from "@/lib/types";
 import { linkErrorMessage, tokenFromSearch, verifiedCopy, type LinkKind } from "@/lib/account-links";
 
-type State = { kind: "pending" } | { kind: "success"; message: string | null } | { kind: "error"; message: string };
+type State = { kind: "pending" } | { kind: "success"; result: VerifyEmailResult } | { kind: "error"; message: string };
 
 /**
  * Opens an emailed verification link. /activate (admin-created accounts) and
@@ -29,7 +30,7 @@ export default function VerifyEmailView({ kind }: { kind: Extract<LinkKind, "act
       return () => clearTimeout(timer);
     }
     verifyEmail(token)
-      .then((message) => setState({ kind: "success", message }))
+      .then((result) => setState({ kind: "success", result }))
       .catch((error: unknown) => {
         const code = error instanceof ApiError ? error.code : null;
         const fallback =
@@ -38,7 +39,7 @@ export default function VerifyEmailView({ kind }: { kind: Extract<LinkKind, "act
       });
   }, [kind]);
 
-  const copy = state.kind === "success" ? verifiedCopy(kind, state.message) : null;
+  const copy = state.kind === "success" ? verifiedCopy(kind, state.result) : null;
 
   return (
     <AuthShell
