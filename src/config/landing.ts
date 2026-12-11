@@ -13,9 +13,9 @@ export const DEMO_VIDEO_URL = ""; // TODO: demo video link
 export const USER_MANUAL_URL = ""; // TODO: user manual link
 export const CONTACT_EMAIL = "itsmerbjaysalamanes@gmail.com";
 
-export const PROJECT_TITLE = ""; // TODO: official capstone title
-export const GROUP_NO = ""; // TODO: group number
-export const ADVISER = ""; // TODO: adviser's name
+export const PROJECT_TITLE = "EchoSense: An IoT-Based Edge AI System for Detecting Verbal Classroom Aggression";
+export const GROUP_NO = "XX";
+export const ADVISER = "Reban Cliff Fajardo (IT415 faculty)";
 
 export const TEAM = [
   { name: "RB Jay Salamanes", role: "System Developer" },
