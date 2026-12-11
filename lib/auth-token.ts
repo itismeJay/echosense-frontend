@@ -1,10 +1,14 @@
 export const REVIEWER_ROLES = ["admin", "staff", "counselor"] as const;
 export type ReviewerRole = (typeof REVIEWER_ROLES)[number];
 
+/** Roles a session token may carry: reviewers, plus a self-signup waiting for approval. */
+export const TOKEN_ROLES = [...REVIEWER_ROLES, "pending"] as const;
+export type TokenRole = (typeof TOKEN_ROLES)[number];
+
 export interface ValidJwtClaims {
   sub: string;
   email: string;
-  role: ReviewerRole;
+  role: TokenRole;
   exp: number;
 }
 
@@ -34,7 +38,8 @@ export function parseValidJwtClaims(
       !payload.sub.trim() ||
       typeof payload.email !== "string" ||
       !payload.email.trim() ||
-      !isReviewerRole(payload.role) ||
+      typeof payload.role !== "string" ||
+      !TOKEN_ROLES.includes(payload.role as TokenRole) ||
       typeof payload.exp !== "number" ||
       !Number.isFinite(payload.exp) ||
       payload.exp <= nowMilliseconds / 1000
@@ -44,7 +49,7 @@ export function parseValidJwtClaims(
     return {
       sub: payload.sub,
       email: payload.email,
-      role: payload.role,
+      role: payload.role as TokenRole,
       exp: payload.exp,
     };
   } catch {
