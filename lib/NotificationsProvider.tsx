@@ -12,6 +12,7 @@ import {
   setNotificationRead,
 } from "./api";
 import { API_URL } from "./config";
+import { useAlerts } from "./AlertsProvider";
 import {
   notificationHref,
   notificationKind,
@@ -53,6 +54,8 @@ export default function NotificationsProvider({ children }: { children: React.Re
   const [connected, setConnected] = useState(false);
   const [version, setVersion] = useState(0);
   const openRef = useRef<(item: AppNotification) => void>(() => undefined);
+  const { applyAlertEvent } = useAlerts();
+  const applyAlertEventRef = useRef(applyAlertEvent);
 
   const refresh = useCallback(async () => {
     try {
@@ -117,6 +120,10 @@ export default function NotificationsProvider({ children }: { children: React.Re
   useEffect(() => {
     openRef.current = open;
   }, [open]);
+
+  useEffect(() => {
+    applyAlertEventRef.current = applyAlertEvent;
+  }, [applyAlertEvent]);
 
   // Initial load, and a fresh count whenever the tab comes back into view.
   useEffect(() => {
@@ -194,7 +201,9 @@ export default function NotificationsProvider({ children }: { children: React.Re
         } catch {
           return;
         }
-        if (event.event === "unread_count") {
+        if (event.event === "alert.updated") {
+          applyAlertEventRef.current(data);
+        } else if (event.event === "unread_count") {
           setUnread(parseUnreadCount(data));
         } else if (event.event === "notification") {
           const item = parseNotification(data);

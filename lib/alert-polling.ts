@@ -1,4 +1,5 @@
 import type { Alert } from "./types";
+import { parseAlertResponse } from "./alert-contract.ts";
 
 function alertTimestamp(alert: Alert): number {
   for (const value of [
@@ -47,4 +48,23 @@ export async function runWithoutOverlap(
   } finally {
     inFlight.current = false;
   }
+}
+
+/**
+ * SSE "alert.updated": the payload is the alert as GET /alerts/{id} returns it
+ * (or wrapped as { alert }). Replaces the matching alert in place (count, severity,
+ * terms...). Returns null when the payload is invalid or the alert is not in the
+ * list; new alerts arrive through polling.
+ */
+export function applyAlertUpdated(alerts: Alert[], data: unknown): Alert[] | null {
+  const raw =
+    data && typeof data === "object" && "alert" in data ? (data as { alert: unknown }).alert : data;
+  let updated: Alert;
+  try {
+    updated = parseAlertResponse(raw, "alert.updated");
+  } catch {
+    return null;
+  }
+  if (!alerts.some((alert) => alert.id === updated.id)) return null;
+  return alerts.map((alert) => (alert.id === updated.id ? updated : alert));
 }
