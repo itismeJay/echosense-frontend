@@ -17,7 +17,7 @@ export default function NoAccess({
         </h1>
         <p className="mt-2 text-body-lg text-muted">{description}</p>
         <ButtonLink href="/overview" variant="primary" className="mt-6">
-          Go to Overview
+          Go to Dashboard
         </ButtonLink>
       </section>
     </Page>

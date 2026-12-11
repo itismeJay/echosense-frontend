@@ -182,6 +182,10 @@ export interface Alert {
   language_confidence?: number | null;
   matched_terms?: MatchedTerm[] | null;
   unlisted_terms?: UnlistedTerm[] | null;
+  /** Ongoing incident: set by the device's POST /alerts/{event_id}/update. */
+  occurrence_count?: number | null;
+  update_reason?: string | null;
+  updated_at?: string | null;
   /** Possible but uncertain detection: stored, never pushed. */
   needs_review?: boolean;
   /** The edge flagged it for prompt action (threat, self-harm, repeated HIGH). */

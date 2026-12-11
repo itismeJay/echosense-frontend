@@ -25,6 +25,7 @@ import {
   storedTranscript,
   supportingEvidenceLabel,
   termCategoryEvidenceLabel,
+  visibleSupportingEvidence,
   UNAVAILABLE_SEVERITY_EVIDENCE_MESSAGE,
   alertTerms,
   termSourceLabel,
@@ -114,7 +115,7 @@ export default function AlertEvidence({
   const severityTermCategories = Object.entries(
     severityEvidence?.term_categories ?? {}
   );
-  const supportingEvidence = severityEvidence?.supporting_evidence ?? [];
+  const supportingEvidence = visibleSupportingEvidence(alert, severityEvidence?.supporting_evidence ?? []);
   const transcript = storedTranscript(alert);
 
   return (

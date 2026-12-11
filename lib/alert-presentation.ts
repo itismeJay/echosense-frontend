@@ -362,6 +362,28 @@ export function supportingEvidenceLabel(evidence: string): string {
   }
 }
 
+export interface IncidentUpdate {
+  count: number | null;
+  reason: string | null;
+  updatedAt: string;
+}
+
+/** The device reported more of this incident after the first alert (null if it never did). */
+export function incidentUpdate(alert: Alert): IncidentUpdate | null {
+  if (!alert.updated_at) return null;
+  return { count: alert.occurrence_count ?? null, reason: alert.update_reason ?? null, updatedAt: alert.updated_at };
+}
+
+export function occurrenceLabel(count: number): string {
+  return count === 1 ? "Heard once" : `Heard ${count} times`;
+}
+
+/** After an update the first clip's "said once" is out of date, so it is left out. */
+export function visibleSupportingEvidence(alert: Alert, evidence: string[]): string[] {
+  if (!incidentUpdate(alert)) return evidence;
+  return evidence.filter((item) => !/^semantic_repeated\b/i.test(item.trim()));
+}
+
 export function localDateKey(value: Date): string {
   const year = value.getFullYear();
   const month = String(value.getMonth() + 1).padStart(2, "0");

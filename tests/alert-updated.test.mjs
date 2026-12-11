@@ -39,3 +39,29 @@ test("alert.updated ignores unknown alerts and invalid payloads", () => {
   assert.equal(applyAlertUpdated(list(), { id: 7 }), null);
   assert.equal(applyAlertUpdated(list(), "nope"), null);
 });
+
+test("incident update fields parse and drive the detail view", async () => {
+  const { incidentUpdate, occurrenceLabel, visibleSupportingEvidence, wordsHeard } = await import("../lib/alert-presentation.ts");
+  const first = parseAlertResponse(BASE);
+  assert.equal(incidentUpdate(first), null);
+  assert.deepEqual(visibleSupportingEvidence(first, ["semantic_repeated:false"]), ["semantic_repeated:false"]);
+
+  const terms = Array.from({ length: 14 }, (_, i) => ({ ...TERM, term_id: i + 1, term: `word ${i}` }));
+  const updated = parseAlertResponse({
+    ...BASE,
+    matched_terms: terms,
+    occurrence_count: 3,
+    update_reason: "More words heard",
+    updated_at: "2026-07-28T03:02:00Z",
+  });
+  assert.deepEqual(incidentUpdate(updated), { count: 3, reason: "More words heard", updatedAt: "2026-07-28T03:02:00Z" });
+  assert.equal(occurrenceLabel(3), "Heard 3 times");
+  assert.equal(occurrenceLabel(1), "Heard once");
+  assert.deepEqual(visibleSupportingEvidence(updated, ["semantic_repeated:false", "loudness:loud"]), ["loudness:loud"]);
+  assert.equal(wordsHeard(updated, Infinity).length, 14);
+
+  const bad = parseAlertResponse({ ...BASE, occurrence_count: 0, update_reason: "  ", updated_at: null });
+  assert.equal(bad.occurrence_count, null);
+  assert.equal(bad.update_reason, null);
+  assert.equal(incidentUpdate(bad), null);
+});
