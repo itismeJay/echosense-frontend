@@ -79,8 +79,13 @@ export function notificationKind(
   if (item.action_needed || item.severity === "high") return "urgent";
   const t = item.type.toLowerCase();
   if (/alert|medium|low|watch|review/.test(t)) return "alert";
-  if (/account|password|welcome|email|user_created/.test(t)) return "account";
+  if (/account|password|welcome|email|user_created|signup/.test(t)) return "account";
   return "system";
+}
+
+/** The backend's signup_pending link (/users?tab=pending) opens People > Waiting for approval. */
+function currentPath(path: string): string {
+  return /^\/(users|people)\?(.*&)?tab=pending(&|#|$)/.test(path) ? "/people/pending" : path;
 }
 
 /**
@@ -90,10 +95,10 @@ export function notificationKind(
 export function notificationHref(item: AppNotification, origin?: string): string | null {
   const link = item.link?.trim();
   if (link) {
-    if (link.startsWith("/") && !link.startsWith("//")) return link;
+    if (link.startsWith("/") && !link.startsWith("//")) return currentPath(link);
     try {
       const url = new URL(link);
-      if (!origin || url.origin === origin) return `${url.pathname}${url.search}${url.hash}`;
+      if (!origin || url.origin === origin) return currentPath(`${url.pathname}${url.search}${url.hash}`);
     } catch {
       // not a URL: fall through
     }

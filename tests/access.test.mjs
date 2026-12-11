@@ -132,9 +132,10 @@ test("every old URL redirects to its new home, and nothing points at a missing p
   ]) {
     assert.ok(sources.includes(old), `no redirect for ${old}`);
   }
-  for (const { source, destination } of LEGACY_REDIRECTS) {
+  for (const { source, destination, has } of LEGACY_REDIRECTS) {
     assert.ok(routes.includes(destination), `${source} -> ${destination} is not a page`);
-    assert.ok(!routes.includes(source), `${source} is still a page and a redirect`);
+    // A query-matched redirect (/people?tab=pending) may share its path with a page.
+    if (!has) assert.ok(!routes.includes(source), `${source} is still a page and a redirect`);
   }
 });
 

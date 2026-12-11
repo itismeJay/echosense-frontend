@@ -119,7 +119,7 @@ test("client code applies the forced change too, not only the proxy", async () =
   assert.match(layout, /if \(mustChangePassword\) router\.replace\(CHANGE_PASSWORD_PATH\)/);
   assert.match(auth, /setPasswordChangeFlag\(user\.must_change_password\)/);
   assert.match(auth, /data\.must_change_password === true/);
-  assert.match(login, /user\.must_change_password \? CHANGE_PASSWORD_PATH : homePathFor\(accessRoleOf\(user\)\)/);
+  assert.match(login, /user\.must_change_password \? CHANGE_PASSWORD_PATH : homePathFor\(accessRoleOf\(user\), user\.account_status\)/);
   assert.match(proxy, /"\/change-password"/);
   assert.match(proxy, /PASSWORD_CHANGE_COOKIE/);
 });

@@ -1,6 +1,7 @@
 // Rules and messages for creating accounts, mirroring the backend's
 // resolve_new_user_scope and RegisterRequest (see the ORG_STEP3 API change list).
 import type { School } from "./types";
+import { FULL_NAME_MAX_LENGTH, normalizeFullName } from "./signup.ts";
 
 export type NewUserRole = "admin" | "staff" | "counselor";
 
@@ -13,6 +14,8 @@ export const NEW_USER_ROLE_OPTIONS: ReadonlyArray<{ value: NewUserRole; label: s
 
 export interface NewUserForm {
   email: string;
+  /** Optional; the list shows the email when it is blank. */
+  fullName?: string;
   role: NewUserRole;
   /** The school a super admin has entered; empty for a school admin. */
   schoolId: string;
@@ -21,6 +24,7 @@ export interface NewUserForm {
 /** No password: the backend makes a temporary one and emails it with the activation link. */
 export interface NewUserPayload {
   email: string;
+  full_name?: string;
   role: NewUserRole;
   school_id?: string;
   is_super_admin: false;
@@ -42,7 +46,16 @@ export function buildNewUserPayload(
   if (!NEW_USER_ROLE_OPTIONS.some((option) => option.value === form.role)) {
     return { error: "Choose a role for this account." };
   }
-  const base = { email, role: form.role, is_super_admin: false as const };
+  const fullName = normalizeFullName(form.fullName ?? "");
+  if (fullName.length > FULL_NAME_MAX_LENGTH) {
+    return { error: `The name can be at most ${FULL_NAME_MAX_LENGTH} characters.` };
+  }
+  const base = {
+    email,
+    ...(fullName ? { full_name: fullName } : {}),
+    role: form.role,
+    is_super_admin: false as const,
+  };
   if (!creatorIsSuperAdmin) return { payload: base };
   if (!form.schoolId) return { error: "Enter a school from All schools before adding people." };
   return { payload: { ...base, school_id: form.schoolId } };
@@ -96,7 +109,7 @@ export const ACCOUNT_STATE_LABELS: Record<AccountState, string> = {
 
 /** Resend welcome: same people an admin may reset, and only until they have signed in. */
 export function canResendWelcome(
-  actor: Pick<PersonLike, "id" | "role"> | null | undefined,
+  actor: { id: string; role: string } | null | undefined,
   person: PersonLike & Parameters<typeof accountState>[0]
 ): boolean {
   return canResetPassword(actor, person) && accountState(person) !== "active";
@@ -129,7 +142,7 @@ export function canAssignRooms(person: PersonLike): boolean {
  * except themselves (they use Change password) and a super admin.
  */
 export function canResetPassword(
-  actor: Pick<PersonLike, "id" | "role"> | null | undefined,
+  actor: { id: string; role: string } | null | undefined,
   person: PersonLike
 ): boolean {
   return Boolean(actor && actor.role === "admin" && actor.id !== person.id && !person.is_super_admin);

@@ -1,5 +1,6 @@
 "use client";
 
+import { displayName } from "@/lib/signup";
 import { FormEvent, useState } from "react";
 import { DoorOpen } from "lucide-react";
 import AccessibleDialog from "@/components/AccessibleDialog";
@@ -44,7 +45,7 @@ export default function AssignRoomsDialog({
 
   return (
     <AccessibleDialog
-      title={`Rooms for ${person.email}`}
+      title={`Rooms for ${displayName(person)}`}
       description="They see alerts and get phone alerts only from these classrooms."
       onClose={onCancel}
       closeDisabled={pending}

@@ -74,6 +74,7 @@ import type {
   SystemLogsResponse,
   SystemSettings,
   PasswordResetResult,
+  PendingSignup,
   ProvisionedBox,
   User,
 } from "./types";
@@ -83,6 +84,7 @@ import { clearSessionCookies, handleForbiddenResponse } from "./session";
 import { parseSchool, parseSchoolList } from "./schools-contract";
 import { getSchoolScope, withSchoolScope } from "./school-scope";
 import type { NewUserPayload } from "./user-admin";
+import type { SignupPayload } from "./signup";
 import type { DeviceWifi, WifiCommand } from "./wifi-settings";
 import {
   PASSWORD_CHANGE_MESSAGE,
@@ -97,11 +99,14 @@ export class ApiError extends Error {
   public readonly status: number;
   /** The backend's error code, e.g. TOKEN_EXPIRED, when it sent one. */
   public readonly code: string | null;
+  /** Seconds from a 429's Retry-After header, when it sent one. */
+  public readonly retryAfter: number | null;
 
-  constructor(status: number, message: string, code: string | null = null) {
+  constructor(status: number, message: string, code: string | null = null, retryAfter: number | null = null) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
     this.name = "ApiError";
   }
 }
@@ -613,6 +618,57 @@ export async function getUsers(): Promise<User[]> {
   return apiFetch<User[]>("/users");
 }
 
+/** Self-signups waiting for approval, oldest first. */
+export async function getPendingUsers(): Promise<PendingSignup[]> {
+  return apiFetch<PendingSignup[]>("/users/pending");
+}
+
+export async function approveUser(
+  userId: string,
+  body: { role: "teacher" | "counselor"; classroom_ids: string[] }
+): Promise<User> {
+  return apiFetch<User>(`/users/${encodeURIComponent(userId)}/approve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function rejectUser(userId: string, body: { reason?: string }): Promise<User> {
+  return apiFetch<User>(`/users/${encodeURIComponent(userId)}/reject`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateUser(userId: string, body: { full_name: string | null }): Promise<User> {
+  return apiFetch<User>(`/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getJoinCode(schoolId: string): Promise<string> {
+  const value = await apiFetch<unknown>(`/schools/${encodeURIComponent(schoolId)}/join-code`);
+  return parseJoinCode(value);
+}
+
+export async function regenerateJoinCode(schoolId: string): Promise<string> {
+  const value = await apiFetch<unknown>(`/schools/${encodeURIComponent(schoolId)}/join-code/regenerate`, {
+    method: "POST",
+  });
+  return parseJoinCode(value);
+}
+
+function parseJoinCode(value: unknown): string {
+  if (!isRecord(value) || typeof value.join_code !== "string" || !value.join_code) {
+    throw new ApiContractError("/schools/{id}/join-code", "expected join_code");
+  }
+  return value.join_code;
+}
+
 /** Replace the classrooms a teacher sees and is pushed alerts for. */
 export async function setUserClassrooms(userId: string, classroomIds: string[]): Promise<User> {
   return apiFetch<User>(`/users/${encodeURIComponent(userId)}/classrooms`, {
@@ -912,13 +968,26 @@ async function publicAuthPost(path: string, body: unknown): Promise<unknown> {
   const value = await readResponseBody(res);
   if (!res.ok) {
     const detail = isRecord(value) ? value.detail : undefined;
-    throw new ApiError(res.status, responseErrorMessage(res.status, value), errorCodeOf(detail));
+    const retryAfter = Number(res.headers.get("retry-after"));
+    throw new ApiError(
+      res.status,
+      responseErrorMessage(res.status, value),
+      errorCodeOf(detail),
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null
+    );
   }
   return value;
 }
 
-export function verifyEmail(token: string): Promise<unknown> {
-  return publicAuthPost("/auth/verify-email", { token });
+/** Public self-signup with a school code; 202 means "check your email". */
+export function signup(payload: SignupPayload): Promise<unknown> {
+  return publicAuthPost("/auth/signup", payload);
+}
+
+/** The backend's message: for a self-signup it says an administrator must approve them. */
+export async function verifyEmail(token: string): Promise<string | null> {
+  const value = await publicAuthPost("/auth/verify-email", { token });
+  return isRecord(value) && typeof value.message === "string" ? value.message : null;
 }
 
 export function requestPasswordReset(email: string): Promise<unknown> {

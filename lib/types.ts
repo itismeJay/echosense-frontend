@@ -62,7 +62,11 @@ export interface UnlistedTerm {
 export interface User {
   id: string;
   email: string;
+  /** Optional display name; show the email when it is missing. */
+  full_name?: string | null;
   role: "admin" | "staff" | "counselor";
+  /** "active", or for self-signups "pending_approval" / "rejected". */
+  account_status?: string;
   school_id?: string | null;
   is_super_admin?: boolean;
   must_change_password?: boolean;
@@ -70,6 +74,17 @@ export interface User {
   email_verified?: boolean;
   /** Teachers only: the classrooms whose alerts they see and are pushed. */
   classroom_ids?: string[];
+}
+
+/** A self-signup waiting for approval (GET /users/pending): role is "pending". */
+export interface PendingSignup {
+  id: string;
+  email: string;
+  full_name?: string | null;
+  role: string;
+  account_status?: string;
+  /** False until they open the verification link; only verified sign-ups can be approved. */
+  email_verified?: boolean;
 }
 
 export interface PasswordResetResult {

@@ -1,5 +1,6 @@
 "use client";
 
+import { displayName } from "@/lib/signup";
 import { useRef, useState } from "react";
 import { Check, Copy, KeyRound } from "lucide-react";
 import toast from "react-hot-toast";
@@ -33,7 +34,7 @@ export default function TemporaryPasswordDialog({
   return (
     <AccessibleDialog
       title="Password reset. Give them this password"
-      description={`${result.user.email} signs in with it once, then chooses their own.`}
+      description={`${displayName(result.user)} signs in with it once, then chooses their own.`}
       onClose={onClose}
     >
       <div className="flex gap-3 rounded-control border border-sev-medium/40 bg-sev-medium-bg p-4 text-ink">

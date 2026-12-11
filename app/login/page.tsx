@@ -32,7 +32,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const user = await login(email, password);
-      router.push(user.must_change_password ? CHANGE_PASSWORD_PATH : homePathFor(accessRoleOf(user)));
+      router.push(user.must_change_password ? CHANGE_PASSWORD_PATH : homePathFor(accessRoleOf(user), user.account_status));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in didn't work. Try again.");
       setLoading(false);
@@ -43,6 +43,14 @@ export default function LoginPage() {
     <AuthShell
       title="Sign in"
       description="For school staff with an EchoSense account. Your school administrator can create one for you."
+      footer={
+        <p className="text-body text-muted">
+          New to EchoSense?{" "}
+          <Link href="/register" className="inline-flex min-h-11 items-center font-medium text-link underline-offset-4 hover:underline">
+            Create an account
+          </Link>
+        </p>
+      }
     >
       <form onSubmit={handleSubmit} className="grid gap-5">
         <div>

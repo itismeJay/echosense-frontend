@@ -42,5 +42,6 @@ export const config = {
     "/change-password",
     "/no-access",
     "/login",
+    "/waiting-approval",
   ],
 };
