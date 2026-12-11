@@ -172,6 +172,9 @@ test("JWT optimistic validation requires numeric future exp and reviewer role", 
   const now = Date.parse("2026-08-04T00:00:00Z");
   const valid = tokenFor({ sub: "7", email: "staff@school.test", role: "staff", exp: now / 1000 + 60 });
   assert.equal(parseValidJwtClaims(valid, now)?.role, "staff");
+  // A self-signup waiting for approval signs in with a "pending" token and lands on /waiting-approval.
+  const pending = tokenFor({ sub: "8", email: "new@school.test", role: "pending", exp: now / 1000 + 60 });
+  assert.equal(parseValidJwtClaims(pending, now)?.role, "pending");
   assert.equal(parseValidJwtClaims(tokenFor({ sub: "7", email: "x@y", role: "staff", exp: "later" }), now), null);
   assert.equal(parseValidJwtClaims(tokenFor({ sub: "7", email: "x@y", role: "staff", exp: now / 1000 - 1 }), now), null);
   assert.equal(parseValidJwtClaims(tokenFor({ sub: "7", email: "x@y", role: "student", exp: now / 1000 + 60 }), now), null);
