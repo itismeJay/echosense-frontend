@@ -18,6 +18,7 @@ import {
 import { showAlertBrowserNotification } from "./notifications";
 import { useSchoolScope } from "./school-scope";
 import {
+  applyAlertUpdated,
   newlyObservedAlerts,
   runWithoutOverlap,
   shouldMarkRetainedAlertsStale,
@@ -46,6 +47,8 @@ interface AlertsContextValue {
   refresh: () => Promise<void>;
   /** Apply a server-confirmed change (e.g. a review) before the next poll arrives. */
   updateAlert: (alert: Alert) => void;
+  /** Apply an SSE "alert.updated" payload in place (ignored if invalid or unknown). */
+  applyAlertEvent: (data: unknown) => void;
 }
 
 const AlertsContext = createContext<AlertsContextValue>({
@@ -63,6 +66,7 @@ const AlertsContext = createContext<AlertsContextValue>({
   isStale: false,
   refresh: async () => {},
   updateAlert: () => {},
+  applyAlertEvent: () => {},
 });
 
 export function useAlerts(): AlertsContextValue {
@@ -170,6 +174,13 @@ export default function AlertsProvider({
     setAlerts(alertsRef.current);
   }, []);
 
+  const applyAlertEvent = useCallback((data: unknown) => {
+    const next = applyAlertUpdated(alertsRef.current, data);
+    if (!next) return;
+    alertsRef.current = next;
+    setAlerts(next);
+  }, []);
+
   useEffect(() => {
     uptimeStartRef.current = Date.now();
     const initialTimer = setTimeout(() => { void poll(); }, 0);
@@ -221,6 +232,7 @@ export default function AlertsProvider({
         isStale,
         refresh: poll,
         updateAlert,
+        applyAlertEvent,
       }}
     >
       {children}
