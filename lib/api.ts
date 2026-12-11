@@ -75,6 +75,7 @@ import type {
   SystemSettings,
   PasswordResetResult,
   PendingSignup,
+  VerifyEmailResult,
   ProvisionedBox,
   User,
 } from "./types";
@@ -984,10 +985,14 @@ export function signup(payload: SignupPayload): Promise<unknown> {
   return publicAuthPost("/auth/signup", payload);
 }
 
-/** The backend's message: for a self-signup it says an administrator must approve them. */
-export async function verifyEmail(token: string): Promise<string | null> {
+/** status: "pending_approval" (self-signup, waits for an administrator) or "active". */
+export async function verifyEmail(token: string): Promise<VerifyEmailResult> {
   const value = await publicAuthPost("/auth/verify-email", { token });
-  return isRecord(value) && typeof value.message === "string" ? value.message : null;
+  if (!isRecord(value)) return { status: null, message: null };
+  return {
+    status: typeof value.status === "string" ? value.status : null,
+    message: typeof value.message === "string" ? value.message : null,
+  };
 }
 
 export function requestPasswordReset(email: string): Promise<unknown> {

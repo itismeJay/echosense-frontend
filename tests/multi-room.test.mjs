@@ -58,10 +58,19 @@ test("parses classroom lists with exact school and assigned-device fields", () =
 });
 
 test("parses the teachers assigned to a classroom", () => {
-  const teachers = [{ id: "12", email: "teacher@school.test" }];
+  const teachers = [
+    { id: "12", email: "teacher@school.test", full_name: "Ana Reyes" },
+    { id: "13", email: "old@school.test" },
+  ];
 
   assert.deepEqual(parseClassroomListResponse([{ ...CLASSROOM, teachers }]), [
-    { ...CLASSROOM, teachers },
+    {
+      ...CLASSROOM,
+      teachers: [
+        { id: "12", email: "teacher@school.test", full_name: "Ana Reyes" },
+        { id: "13", email: "old@school.test", full_name: null },
+      ],
+    },
   ]);
   assert.throws(
     () => parseClassroomListResponse([{ ...CLASSROOM, teachers: [{ id: "12" }] }]),

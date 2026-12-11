@@ -134,7 +134,11 @@ function parseClassroomTeachers(value: unknown, endpoint: string): ClassroomTeac
   ) {
     throw new MultiRoomContractError(endpoint, "classroom teachers do not match the schema");
   }
-  return value.map((item) => ({ id: item.id, email: item.email }));
+  return value.map((item) => ({
+    id: item.id,
+    email: item.email,
+    full_name: typeof item.full_name === "string" && item.full_name.trim() ? item.full_name : null,
+  }));
 }
 
 export function parseClassroomListResponse(

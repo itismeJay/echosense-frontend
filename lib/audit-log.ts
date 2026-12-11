@@ -84,6 +84,7 @@ function parseAuditLog(entry: unknown, index: number): AuditLog {
     done_by_user_id: readNullableString(entry, "done_by_user_id", index),
     done_by_email: readNullableString(entry, "done_by_email", index),
     done_by_role: readNullableString(entry, "done_by_role", index),
+    done_by_full_name: readNullableString(entry, "done_by_full_name", index),
     action_done: entry.action_done,
     affected_item_type: entry.affected_item_type,
     affected_item_id: readNullableString(entry, "affected_item_id", index),

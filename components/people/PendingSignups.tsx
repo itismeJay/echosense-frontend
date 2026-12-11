@@ -29,6 +29,7 @@ import {
   reviewSignupErrorMessage,
   type ApproveRole,
 } from "@/lib/signup";
+import { formatDateTime } from "@/lib/format";
 import type { Classroom, PendingSignup } from "@/lib/types";
 
 function VerifiedTag({ verified }: { verified: boolean }) {
@@ -277,6 +278,7 @@ export default function PendingSignups({ onCount }: { onCount?: (count: number) 
             <tr>
               <th scope="col">Name</th>
               <th scope="col" className="hidden sm:table-cell">Status</th>
+              <th scope="col" className="hidden md:table-cell">Signed up</th>
               <th scope="col"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -294,6 +296,9 @@ export default function PendingSignups({ onCount }: { onCount?: (count: number) 
                   </td>
                   <td className="hidden px-4 py-3 sm:table-cell">
                     <VerifiedTag verified={verified} />
+                  </td>
+                  <td className="num hidden whitespace-nowrap px-4 py-3 text-muted md:table-cell">
+                    {person.created_at ? formatDateTime(person.created_at) : ""}
                   </td>
                   <td className="px-2 py-1.5">
                     <div className="flex justify-end gap-2">

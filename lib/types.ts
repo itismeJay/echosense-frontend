@@ -76,6 +76,12 @@ export interface User {
   classroom_ids?: string[];
 }
 
+/** POST /auth/verify-email: the account's state after verifying. */
+export interface VerifyEmailResult {
+  status: string | null;
+  message: string | null;
+}
+
 /** A self-signup waiting for approval (GET /users/pending): role is "pending". */
 export interface PendingSignup {
   id: string;
@@ -85,6 +91,8 @@ export interface PendingSignup {
   account_status?: string;
   /** False until they open the verification link; only verified sign-ups can be approved. */
   email_verified?: boolean;
+  /** When they signed up; null for accounts made before this was recorded. */
+  created_at?: string | null;
 }
 
 export interface PasswordResetResult {
@@ -215,6 +223,7 @@ export interface ClassroomDeviceSummary {
 export interface ClassroomTeacher {
   id: string;
   email: string;
+  full_name: string | null;
 }
 
 export interface Classroom {
@@ -400,6 +409,8 @@ export interface AuditLog {
   done_by_user_id: string | null;
   done_by_email: string | null;
   done_by_role: string | null;
+  /** The actor's current name (looked up when the log is read). */
+  done_by_full_name: string | null;
   action_done: string;
   affected_item_type: string;
   affected_item_id: string | null;

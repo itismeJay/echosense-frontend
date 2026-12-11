@@ -1,6 +1,5 @@
 "use client";
 
-import { usePeopleNames } from "@/lib/usePeopleNames";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -49,7 +48,6 @@ export default function ClassroomDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { classrooms, devices, statuses, error, reload } = useClassroomData();
   const { alerts } = useAlerts();
-  const teacherName = usePeopleNames();
   const [dialog, setDialog] = useState<
     | { kind: "rename" }
     | { kind: "add-device" }
@@ -314,8 +312,8 @@ export default function ClassroomDetailPage() {
             <ul className="divide-y divide-line">
               {classroom.teachers.map((teacher) => (
                 <li key={teacher.id} className="truncate px-4 py-3 text-body text-ink sm:px-5">
-                  {teacherName(teacher.email) ?? teacher.email}
-                  {teacherName(teacher.email) && <span className="ml-2 text-small text-muted">{teacher.email}</span>}
+                  {teacher.full_name ?? teacher.email}
+                  {teacher.full_name && <span className="ml-2 text-small text-muted">{teacher.email}</span>}
                 </li>
               ))}
             </ul>

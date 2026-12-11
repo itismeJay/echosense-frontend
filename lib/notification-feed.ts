@@ -83,7 +83,7 @@ export function notificationKind(
   return "system";
 }
 
-/** The backend's signup_pending link (/users?tab=pending) opens People > Waiting for approval. */
+/** signup_pending links: now /people/pending; older notifications still carry /users?tab=pending. */
 function currentPath(path: string): string {
   return /^\/(users|people)\?(.*&)?tab=pending(&|#|$)/.test(path) ? "/people/pending" : path;
 }
