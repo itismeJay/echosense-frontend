@@ -14,6 +14,7 @@ const ADMINS: readonly AccessRole[] = ["super_admin", "admin"];
 const SUPER_ADMIN: readonly AccessRole[] = ["super_admin"];
 
 export const NO_ACCESS_PATH = "/no-access";
+export const WAITING_APPROVAL_PATH = "/waiting-approval";
 
 // The most specific (longest) matching prefix wins.
 export const ROUTE_ACCESS: ReadonlyArray<{ prefix: string; roles: readonly AccessRole[] }> = [
@@ -37,7 +38,8 @@ export const ROUTE_ACCESS: ReadonlyArray<{ prefix: string; roles: readonly Acces
 ];
 
 /** Where each role lands after signing in (super admins start at All schools). */
-export function homePathFor(role: AccessRole | null): string {
+export function homePathFor(role: AccessRole | null, accountStatus?: string): string {
+  if (accountStatus === "pending_approval") return WAITING_APPROVAL_PATH;
   return role === "super_admin" ? "/schools" : "/overview";
 }
 
@@ -194,6 +196,17 @@ export function decideProxy(input: {
   mustChangePassword: boolean;
 }): ProxyDecision {
   const { pathname, jwtRole, hadToken, mustChangePassword } = input;
+  // A self-signup waiting for approval sees only the waiting screen.
+  if (jwtRole === "pending") {
+    return pathname === WAITING_APPROVAL_PATH
+      ? { kind: "next", clearToken: false }
+      : { kind: "redirect", to: WAITING_APPROVAL_PATH, clearToken: false };
+  }
+  if (pathname === WAITING_APPROVAL_PATH) {
+    return jwtRole
+      ? { kind: "redirect", to: "/overview", clearToken: false }
+      : { kind: "redirect", to: "/login", clearToken: hadToken };
+  }
   if (pathname === "/login") {
     if (jwtRole) {
       return {

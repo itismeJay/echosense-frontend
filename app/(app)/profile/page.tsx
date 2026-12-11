@@ -16,7 +16,7 @@ export default function ProfilePage() {
       <PageHeader title="Profile" description="Your account and how EchoSense lets you know about new alerts." />
 
       <div className="space-y-4">
-        <Panel title="Your account" description="Your school administrator manages your email and role.">
+        <Panel title="Your account" description="Your school administrator manages your name, email and role.">
           {!user ? (
             <div role="status">
               <span className="sr-only">Loading your account</span>
@@ -24,6 +24,7 @@ export default function ProfilePage() {
             </div>
           ) : (
             <dl className="grid gap-4 sm:grid-cols-2">
+              <Detail label="Name">{user.full_name || "Not set"}</Detail>
               <Detail label="Email">{user.email}</Detail>
               <Detail label="Role">{isSuperAdmin(user) ? "Platform administrator" : roleLabel(user.role)}</Detail>
             </dl>

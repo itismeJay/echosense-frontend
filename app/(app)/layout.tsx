@@ -8,7 +8,7 @@ import Sidebar from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import NoAccess from "@/components/NoAccess";
 import { ErrorState, Page, Skeleton } from "@/components/ui";
-import { accessRoleOf, canAccessPath, isSchoolPage } from "@/lib/access";
+import { WAITING_APPROVAL_PATH, accessRoleOf, canAccessPath, isSchoolPage } from "@/lib/access";
 import { useCurrentUserState } from "@/lib/auth";
 import { useSchoolScope } from "@/lib/school-scope";
 import { CHANGE_PASSWORD_PATH } from "@/lib/session-errors";
@@ -21,14 +21,17 @@ function PageGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const mustChangePassword = user?.must_change_password === true;
+  // A self-signup not approved yet (proxy.ts usually sends them first).
+  const waitingApproval = user?.account_status === "pending_approval" || user?.role === "pending";
   const role = accessRoleOf(user);
   // A super admin outside any school picks one on All schools first.
   const needsSchool = role === "super_admin" && !scope && isSchoolPage(pathname);
 
   useEffect(() => {
-    if (mustChangePassword) router.replace(CHANGE_PASSWORD_PATH);
+    if (waitingApproval) router.replace(WAITING_APPROVAL_PATH);
+    else if (mustChangePassword) router.replace(CHANGE_PASSWORD_PATH);
     else if (needsSchool) router.replace("/schools");
-  }, [mustChangePassword, needsSchool, router]);
+  }, [waitingApproval, mustChangePassword, needsSchool, router]);
 
   if (status === "error") {
     return (
@@ -42,7 +45,7 @@ function PageGuard({ children }: { children: React.ReactNode }) {
       </Page>
     );
   }
-  if (!user || mustChangePassword || needsSchool) {
+  if (!user || waitingApproval || mustChangePassword || needsSchool) {
     return (
       <Page>
         <div role="status">

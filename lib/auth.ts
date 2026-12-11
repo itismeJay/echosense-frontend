@@ -10,10 +10,13 @@ import { clearSchoolScope } from './school-scope'
 export type AuthUser = {
   id: string
   email: string
-  role: 'admin' | 'staff' | 'counselor'
+  /** 'pending' while a self-signup waits for approval (account_status 'pending_approval'). */
+  role: 'admin' | 'staff' | 'counselor' | 'pending'
   school_id: string | null
   is_super_admin: boolean
   must_change_password: boolean
+  full_name?: string | null
+  account_status?: string
 }
 
 let currentUserRequest: {
@@ -66,7 +69,7 @@ function parseAuthUser(value: unknown): AuthUser | null {
   if (
     typeof user.id === 'string' &&
     typeof user.email === 'string' &&
-    ['admin', 'staff', 'counselor'].includes(String(user.role)) &&
+    ['admin', 'staff', 'counselor', 'pending'].includes(String(user.role)) &&
     validSchoolId &&
     (user.is_super_admin === undefined || typeof user.is_super_admin === 'boolean') &&
     (user.must_change_password === undefined || typeof user.must_change_password === 'boolean')
@@ -78,6 +81,8 @@ function parseAuthUser(value: unknown): AuthUser | null {
       school_id: typeof user.school_id === 'string' ? user.school_id : null,
       is_super_admin: user.is_super_admin === true,
       must_change_password: user.must_change_password === true,
+      full_name: typeof user.full_name === 'string' ? user.full_name : null,
+      account_status: typeof user.account_status === 'string' ? user.account_status : 'active',
     }
   }
   return null
@@ -152,7 +157,9 @@ function validateCurrentUser(token: string, claims: AuthUser) {
 
 const LOGIN_CODE_MESSAGES: Record<string, string> = {
   EMAIL_NOT_VERIFIED:
-    'Your email is not verified yet. Check your email for the activation link, then sign in.',
+    'Your email is not verified yet. Open the link in the email we sent you, then sign in.',
+  ACCOUNT_REJECTED:
+    "Your sign-up was not approved. Contact your school's administrator.",
   TEMP_PASSWORD_EXPIRED:
     'Your temporary password has expired. Ask your school administrator to resend your welcome email.',
   SCHOOL_INACTIVE: SCHOOL_INACTIVE_MESSAGE,
@@ -227,6 +234,38 @@ export async function refreshCurrentUser(): Promise<AuthUser | null> {
   if (!token || !decoded) return null
   currentUserRequest = null
   return validateCurrentUser(token, decoded)
+}
+
+export type ApprovalCheck = 'pending' | 'approved' | 'rejected' | 'signed_out' | 'error'
+
+/**
+ * Reads /auth/me once for the waiting-for-approval screen. Approval changes the role,
+ * so the old token's claims no longer match: the person signs in again.
+ */
+export async function checkApproval(): Promise<ApprovalCheck> {
+  const token = getTokenFromCookie()
+  if (!token || !decodeToken(token)) return 'signed_out'
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}/auth/me`, {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch {
+    return 'error'
+  }
+  if (response.status === 401) return 'signed_out'
+  if (response.status === 403) {
+    return errorCodeOf(await readErrorDetail(response))?.toLowerCase() === 'account_rejected'
+      ? 'rejected'
+      : 'error'
+  }
+  if (!response.ok) return 'error'
+  const user = parseAuthUser(await response.json())
+  if (!user) return 'error'
+  if (user.account_status === 'rejected') return 'rejected'
+  return user.account_status === 'pending_approval' || user.role === 'pending' ? 'pending' : 'approved'
 }
 
 export function logout() {

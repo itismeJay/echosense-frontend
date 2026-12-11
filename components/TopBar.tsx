@@ -8,15 +8,10 @@ import Menu from "@/components/ui/Menu";
 import { logout, useCurrentUser } from "@/lib/auth";
 import { accessRoleOf } from "@/lib/access";
 import { roleLabel } from "@/lib/labels";
+import { displayName, initialsOf } from "@/lib/signup";
 import { clearSchoolScope, useSchoolScope } from "@/lib/school-scope";
 
 
-function initials(email: string): string {
-  const local = email.split("@")[0] ?? "";
-  const parts = local.split(/[._-]+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : local.slice(0, 2);
-  return letters.toUpperCase();
-}
 
 export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
   const user = useCurrentUser();
@@ -86,9 +81,9 @@ export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
                   inSchool ? "bg-brand-ink text-brand" : "bg-ink text-bg"
                 }`}
               >
-                {initials(user.email)}
+                {initialsOf(user)}
               </span>
-              <span className="hidden max-w-48 truncate text-body sm:block">{user.email}</span>
+              <span className="hidden max-w-48 truncate text-body sm:block">{displayName(user)}</span>
             </>
           }
           items={[
@@ -96,7 +91,8 @@ export default function TopBar({ onMenuOpen }: { onMenuOpen: () => void }) {
               kind: "label",
               label: (
                 <>
-                  <span className="block truncate text-body font-medium text-ink">{user.email}</span>
+                  <span className="block truncate text-body font-medium text-ink">{displayName(user)}</span>
+                  {user.full_name && <span className="block truncate text-small text-muted">{user.email}</span>}
                   <span className="block text-small text-muted">{role ? roleLabel(role) : ""}</span>
                 </>
               ),

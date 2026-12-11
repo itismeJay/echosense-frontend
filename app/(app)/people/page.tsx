@@ -2,10 +2,11 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { DoorOpen, KeyRound, Mail, MoreHorizontal, Trash2, UserPlus, Users } from "lucide-react";
+import { DoorOpen, KeyRound, Mail, MoreHorizontal, Pencil, Trash2, UserPlus, Users } from "lucide-react";
 import AccessibleDialog from "@/components/AccessibleDialog";
 import ConfirmDialog from "@/components/multi-room/ConfirmDialog";
 import AssignRoomsDialog from "@/components/people/AssignRoomsDialog";
+import PeopleTabs from "@/components/people/PeopleTabs";
 import TemporaryPasswordDialog from "@/components/people/TemporaryPasswordDialog";
 import Menu, { type MenuItem } from "@/components/ui/Menu";
 import {
@@ -31,11 +32,14 @@ import {
   createUser,
   deleteUser,
   getClassrooms,
+  getPendingUsers,
   getUsers,
   resendWelcomeEmail,
   resetUserPassword,
   setUserClassrooms,
+  updateUser,
 } from "@/lib/api";
+import { FULL_NAME_MAX_LENGTH, displayName, normalizeFullName } from "@/lib/signup";
 import { isSuperAdmin } from "@/lib/access";
 import { useCurrentUser } from "@/lib/auth";
 import { useSchoolScope } from "@/lib/school-scope";
@@ -107,6 +111,12 @@ export default function PeoplePage() {
   const [page, setPage] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [pendingCount, setPendingCount] = useState<number | undefined>(undefined);
+  const [nameTarget, setNameTarget] = useState<User | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [savingName, setSavingName] = useState(false);
   const [role, setRole] = useState<NewUserRole>("staff");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -124,9 +134,10 @@ export default function PeoplePage() {
 
   const loadUsers = useCallback(async () => {
     setError(false);
-    const [people, rooms] = await Promise.allSettled([getUsers(), getClassrooms()]);
+    const [people, rooms, pending] = await Promise.allSettled([getUsers(), getClassrooms(), getPendingUsers()]);
     if (people.status === "fulfilled") setUsers(people.value);
     else setError(true);
+    if (pending.status === "fulfilled") setPendingCount(pending.value.length);
     // Without classrooms the list still works; teachers' rooms just can't be named.
     setClassrooms(rooms.status === "fulfilled" ? rooms.value : []);
   }, []);
@@ -138,6 +149,7 @@ export default function PeoplePage() {
 
   const openCreate = () => {
     setEmail("");
+    setFullName("");
     setRole("staff");
     setFormError("");
     setShowCreate(true);
@@ -147,7 +159,7 @@ export default function PeoplePage() {
     event.preventDefault();
     const built = buildNewUserPayload(
       // Inside a school, a super admin creates accounts for that school.
-      { email, role, schoolId: scope?.id ?? "" },
+      { email, fullName, role, schoolId: scope?.id ?? "" },
       creatorIsSuperAdmin
     );
     if ("error" in built) {
@@ -205,6 +217,32 @@ export default function PeoplePage() {
     }
   };
 
+  const saveName = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!nameTarget) return;
+    const name = normalizeFullName(nameDraft);
+    if (name.length > FULL_NAME_MAX_LENGTH) {
+      setNameError(`The name can be at most ${FULL_NAME_MAX_LENGTH} characters.`);
+      return;
+    }
+    setSavingName(true);
+    setNameError("");
+    try {
+      const updated = await updateUser(nameTarget.id, { full_name: name || null });
+      setUsers((current) => current?.map((user) => (user.id === updated.id ? { ...user, full_name: updated.full_name } : user)) ?? null);
+      setNameTarget(null);
+      toast.success(name ? "Name saved" : "Name removed. Their email is shown instead.");
+    } catch (caught) {
+      setNameError(
+        caught instanceof ApiError && caught.status === 403
+          ? "Your account can't change this person's name."
+          : "The name was not saved. Try again."
+      );
+    } finally {
+      setSavingName(false);
+    }
+  };
+
   const handleReset = async () => {
     if (!resetTarget) return;
     setResetting(true);
@@ -228,7 +266,7 @@ export default function PeoplePage() {
     setSendingWelcome(true);
     try {
       await resendWelcomeEmail(welcomeTarget.id);
-      toast.success(`Welcome email sent to ${welcomeTarget.email}`);
+      toast.success(`Welcome email sent to ${displayName(welcomeTarget)}`);
       setWelcomeTarget(null);
       await loadUsers();
     } catch (caught) {
@@ -243,6 +281,18 @@ export default function PeoplePage() {
 
   const actionsFor = (user: User): MenuItem[] => {
     const items: MenuItem[] = [];
+    if (!user.is_super_admin || currentUser?.id === user.id) {
+      items.push({
+        kind: "action",
+        label: "Edit name",
+        onSelect: () => {
+          setNameDraft(user.full_name ?? "");
+          setNameError("");
+          setNameTarget(user);
+        },
+        icon: <Pencil className="h-4 w-4 text-muted" aria-hidden="true" />,
+      });
+    }
     if (canAssignRooms(user)) {
       items.push({
         kind: "action",
@@ -282,10 +332,14 @@ export default function PeoplePage() {
     return items;
   };
 
-  const sorted = [...(users ?? [])].sort((a, b) => a.role.localeCompare(b.role) || a.email.localeCompare(b.email));
+  const sorted = [...(users ?? [])].sort(
+    (a, b) => a.role.localeCompare(b.role) || displayName(a).localeCompare(displayName(b))
+  );
   const needle = query.trim().toLowerCase();
   const visible = sorted.filter(
-    (user) => (!roleFilter || user.role === roleFilter) && (!needle || user.email.toLowerCase().includes(needle))
+    (user) =>
+      (!roleFilter || user.role === roleFilter) &&
+      (!needle || user.email.toLowerCase().includes(needle) || (user.full_name ?? "").toLowerCase().includes(needle))
   );
   const pageCount = Math.max(1, Math.ceil(visible.length / PEOPLE_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -302,6 +356,7 @@ export default function PeoplePage() {
           </Button>
         }
       />
+      <PeopleTabs current="/people" pendingCount={pendingCount} />
 
       {error ? (
         <ErrorState title="The list of people couldn't be loaded" onRetry={() => void loadUsers()}>
@@ -337,7 +392,7 @@ export default function PeoplePage() {
                 setQuery(event.target.value);
                 setPage(0);
               }}
-              placeholder="Email"
+              placeholder="Name or email"
               className={inputClass}
             />
           </Field>
@@ -361,7 +416,7 @@ export default function PeoplePage() {
         {visible.length === 0 ? (
           <div className="rounded-panel border border-line">
             <EmptyState title="No one matches" icon={Users}>
-              Try a different email or role.
+              Try a different name, email or role.
             </EmptyState>
           </div>
         ) : (
@@ -369,7 +424,7 @@ export default function PeoplePage() {
           <table className={tableClass}>
             <thead className={theadClass}>
               <tr>
-                <th scope="col">Email</th>
+                <th scope="col">Name</th>
                 <th scope="col">Role</th>
                 <th scope="col" className="hidden md:table-cell">Sees alerts from</th>
                 <th scope="col" className="hidden sm:table-cell">Status</th>
@@ -384,9 +439,10 @@ export default function PeoplePage() {
                   <tr key={user.id}>
                     <td className="max-w-[16rem] px-4 py-3 text-ink">
                       <span className="block truncate">
-                        {user.email}
+                        {displayName(user)}
                         {isMe && <span className="ml-2 text-small text-muted">(you)</span>}
                       </span>
+                      {user.full_name && <span className="block truncate text-small text-muted">{user.email}</span>}
                       <span className="mt-1 block sm:hidden">
                         <AccountStateTag user={user} />
                       </span>
@@ -401,7 +457,7 @@ export default function PeoplePage() {
                     <td className="px-2 py-1.5 text-right">
                       {actions.length > 0 && (
                         <Menu
-                          label={`Manage ${user.email}`}
+                          label={`Manage ${displayName(user)}`}
                           triggerClassName="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink"
                           trigger={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
                           items={actions}
@@ -429,12 +485,22 @@ export default function PeoplePage() {
           closeDisabled={submitting}
         >
           <form onSubmit={(event) => void handleCreate(event)} noValidate className="grid gap-4">
+            <Field id="new-user-name" label="Full name (optional)">
+              <input
+                id="new-user-name"
+                autoComplete="off"
+                autoFocus
+                maxLength={FULL_NAME_MAX_LENGTH}
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                className={inputClass}
+              />
+            </Field>
             <Field id="new-user-email" label="Email">
               <input
                 id="new-user-email"
                 type="email"
                 autoComplete="off"
-                autoFocus
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 className={inputClass}
@@ -484,7 +550,7 @@ export default function PeoplePage() {
 
       {resetTarget && (
         <ConfirmDialog
-          title={`Reset the password for ${resetTarget.email}?`}
+          title={`Reset the password for ${displayName(resetTarget)}?`}
           description="Their current password stops working. You get a temporary password to give them, and they choose their own when they sign in."
           confirmLabel="Reset password"
           tone="primary"
@@ -496,7 +562,7 @@ export default function PeoplePage() {
 
       {welcomeTarget && (
         <ConfirmDialog
-          title={`Resend the welcome email to ${welcomeTarget.email}?`}
+          title={`Resend the welcome email to ${displayName(welcomeTarget)}?`}
           description="They get a new activation link and a new temporary password. Links and passwords from earlier welcome emails stop working."
           confirmLabel="Resend welcome email"
           tone="primary"
@@ -506,11 +572,43 @@ export default function PeoplePage() {
         />
       )}
 
+      {nameTarget && (
+        <AccessibleDialog
+          title="Edit name"
+          description={nameTarget.email}
+          onClose={() => setNameTarget(null)}
+          closeDisabled={savingName}
+        >
+          <form onSubmit={(event) => void saveName(event)} noValidate className="grid gap-4">
+            <Field id="edit-user-name" label="Full name" hint="Leave it empty to show their email instead.">
+              <input
+                id="edit-user-name"
+                autoComplete="off"
+                autoFocus
+                maxLength={FULL_NAME_MAX_LENGTH}
+                value={nameDraft}
+                onChange={(event) => setNameDraft(event.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            {nameError && <FormError>{nameError}</FormError>}
+            <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button onClick={() => setNameTarget(null)} disabled={savingName}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" pending={savingName}>
+                Save name
+              </Button>
+            </div>
+          </form>
+        </AccessibleDialog>
+      )}
+
       {resetResult && <TemporaryPasswordDialog result={resetResult} onClose={() => setResetResult(null)} />}
 
       {deleteTarget && (
         <ConfirmDialog
-          title={`Remove ${deleteTarget.email}?`}
+          title={`Remove ${displayName(deleteTarget)}?`}
           description="They won't be able to sign in any more. Alerts they reviewed stay in the history."
           confirmLabel="Remove account"
           pending={deleting}

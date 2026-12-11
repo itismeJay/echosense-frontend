@@ -1,11 +1,18 @@
+import { WAITING_APPROVAL_PATH } from "./access.ts";
 // Backend account-state 403 codes (see the backend's ORG_STEP3 API change list).
 export const PASSWORD_CHANGE_REQUIRED = "password_change_required";
 export const SCHOOL_INACTIVE = "school_inactive";
+// Self-signups: waiting for approval (every data route), or turned down.
+export const APPROVAL_PENDING = "approval_pending";
+export const ACCOUNT_REJECTED = "account_rejected";
+export { WAITING_APPROVAL_PATH };
 // require_super_admin's detail: the account is (no longer) a super admin.
 export const SUPER_ADMIN_REQUIRED = "Super-admin access required";
 
 export const SCHOOL_INACTIVE_MESSAGE =
   "Your school has been deactivated. Contact your administrator.";
+export const ACCOUNT_REJECTED_MESSAGE =
+  "Your sign-up was not approved. Contact your school's administrator.";
 export const PASSWORD_CHANGE_MESSAGE =
   "You must change your temporary password before continuing.";
 
@@ -20,6 +27,8 @@ export type ForbiddenKind =
   | "password_change_required"
   | "school_inactive"
   | "super_admin_required"
+  | "approval_pending"
+  | "account_rejected"
   | "no_permission";
 
 /** The backend's structured error: {"detail": {"code": "...", "message": "..."}}. */
@@ -44,6 +53,8 @@ export function classifyForbiddenDetail(detail: unknown): ForbiddenKind {
   const code = errorCodeOf(detail)?.toLowerCase();
   if (code === PASSWORD_CHANGE_REQUIRED) return "password_change_required";
   if (code === SCHOOL_INACTIVE) return "school_inactive";
+  if (code === APPROVAL_PENDING) return "approval_pending";
+  if (code === ACCOUNT_REJECTED) return "account_rejected";
   if (detail === SUPER_ADMIN_REQUIRED) return "super_admin_required";
   return "no_permission";
 }
@@ -58,13 +69,15 @@ export interface SessionEnvironment {
   clearSchoolScope?: () => void;
 }
 
-export function loginNoticeUrl(notice: typeof SCHOOL_INACTIVE): string {
+export function loginNoticeUrl(notice: typeof SCHOOL_INACTIVE | typeof ACCOUNT_REJECTED): string {
   return `/login?${LOGIN_NOTICE_PARAM}=${notice}`;
 }
 
 export function loginNoticeMessage(search: string): string | null {
   const notice = new URLSearchParams(search).get(LOGIN_NOTICE_PARAM);
-  return notice === SCHOOL_INACTIVE ? SCHOOL_INACTIVE_MESSAGE : null;
+  if (notice === SCHOOL_INACTIVE) return SCHOOL_INACTIVE_MESSAGE;
+  if (notice === ACCOUNT_REJECTED) return ACCOUNT_REJECTED_MESSAGE;
+  return null;
 }
 
 function isPlatformOnlyPath(pathname: string): boolean {
@@ -86,6 +99,13 @@ export function handleForbiddenDetail(
     environment.clearToken();
     environment.setPasswordChangeFlag(false);
     environment.navigate(loginNoticeUrl(SCHOOL_INACTIVE));
+  } else if (kind === "approval_pending") {
+    // Only the waiting screen works until an administrator approves: no retry loops.
+    if (environment.pathname !== WAITING_APPROVAL_PATH) environment.navigate(WAITING_APPROVAL_PATH);
+  } else if (kind === "account_rejected") {
+    environment.clearToken();
+    environment.setPasswordChangeFlag(false);
+    environment.navigate(loginNoticeUrl(ACCOUNT_REJECTED));
   } else if (kind === "super_admin_required") {
     // This page still believes the account is a super admin (it was revoked after the
     // page loaded). Drop the school scope and reload so /auth/me is read afresh. Only
